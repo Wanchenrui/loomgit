@@ -1,0 +1,75 @@
+.settings-button { position: relative; flex: 0 0 auto; }
+.settings-button[aria-expanded="true"] { background: var(--panel-raised); color: var(--text-main); }
+.settings-button.has-update::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--chrome);
+  border-radius: 50%;
+  background: var(--branch-green);
+}
+
+.settings-panel[data-slot="dialog-content"] {
+  inset: calc(72px + env(safe-area-inset-top)) 18px auto auto;
+  width: min(480px, calc(100vw - 30px));
+  max-width: none;
+  max-height: calc(100dvh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  gap: 16px;
+  overflow: auto;
+  transform: none;
+  padding: 20px;
+  border-color: var(--line-soft);
+  border-radius: 12px;
+  background: var(--panel-bg);
+  color: var(--text-body);
+}
+.settings-panel [data-slot="dialog-header"] { text-align: left; }
+.settings-panel [data-slot="dialog-title"] { margin: 0; color: var(--text-main); font-size: 20px; line-height: 1.45; }
+.settings-panel [data-slot="dialog-close"] { inset: 10px 10px auto auto; display: grid; place-items: center; width: 44px; height: 44px; }
+.settings-skins { min-width: 0; margin: 0; padding: 0; border: 0; }
+.settings-skins legend, .settings-panel h3 { margin: 0; color: var(--text-main); font-size: 14px; font-weight: 650; }
+.skin-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-top: 8px; }
+.skin-option { display: grid; gap: 7px; min-width: 0; padding: 6px 6px 8px; border: 1px solid var(--line-soft); border-radius: 8px; cursor: pointer; }
+.skin-option:hover, .skin-option:has(input:checked) { border-color: var(--branch-blue); background: var(--panel-sunken); }
+.skin-option:has(input:focus-visible) { outline: 2px solid var(--branch-blue); outline-offset: 2px; }
+.settings-skins:disabled .skin-option { cursor: wait; }
+.skin-preview {
+  display: grid;
+  grid-template-columns: 26% minmax(0, 1fr);
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: var(--ink-1000);
+}
+.skin-preview > i { border-right: 1px solid var(--line-soft); background: var(--chrome); }
+.skin-preview > span { display: grid; grid-template-rows: 1fr 1.3fr; gap: 3px; padding: 7%; }
+.skin-preview > span i { border: 1px solid var(--line-soft); border-radius: 2px; background: var(--ink-900); }
+.skin-preview > span i:first-child::before { display: block; width: 38%; height: 2px; margin: 3px 0 0 4px; background: var(--branch-blue); content: ""; }
+.skin-label { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 21px; color: var(--text-main); font-size: 12px; font-weight: 550; }
+.skin-label svg { width: 14px; height: 14px; color: var(--branch-blue); }
+
+.settings-image, .settings-update { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.settings-image > img { width: 46px; height: 36px; border-radius: 5px; object-fit: cover; }
+.settings-image p, .settings-update p, .settings-feedback { margin: 2px 0 0; color: var(--text-muted); font-size: 12px; }
+.settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-inline-start: auto; }
+.settings-actions .primary-button, .settings-actions .secondary-button { padding-inline: 10px; white-space: nowrap; }
+.settings-text-button { min-height: 44px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); font-size: 12px; }
+.settings-text-button:hover { background: var(--panel-raised); color: var(--text-main); }
+.settings-update { padding-top: 14px; border-top: 1px solid var(--line-soft); }
+.settings-update-status { flex-basis: 100%; color: var(--text-muted); font-size: 12px; }
+.settings-update-status:empty { display: none; }
+
+@media (max-width: 767px) {
+  .settings-button { width: 48px; min-height: 48px; }
+  .settings-panel[data-slot="dialog-content"] { right: 10px; width: min(480px, calc(100vw - 20px)); padding: 16px; }
+  .settings-image .settings-actions { margin-inline-start: 0; }
+}
+
+@media (max-width: 380px) {
+  .topbar { padding-inline: 6px; }
+  .topbar .fetch-button { display: none; }
+}
