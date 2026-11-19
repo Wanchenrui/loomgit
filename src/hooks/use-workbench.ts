@@ -224,7 +224,7 @@ export function useWorkbench() {
 
   const inspectDiff = useCallback(async (request: DiffRequest): Promise<DiffResult> => {
     if (!snapshot) return { ok: false, message: '请先打开仓库。' }
-    if (!bridge) return { ok: true, message: '', text: demoDiff(request) }
+    if (!bridge) return demoDiff(request)
     return bridge.inspectDiff(snapshot.path, request)
   }, [bridge, snapshot])
 

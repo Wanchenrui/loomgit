@@ -167,8 +167,17 @@ export interface ReflogEntry {
   summary: string
 }
 
-export type DiffRequest = { kind: 'commit'; hash: string } | { kind: 'staged' | 'worktree'; path: string }
+export interface DiffFile {
+  path: string
+  originalPath?: string
+  status: string
+  added: number | null
+  removed: number | null
+}
+
+export type DiffRequest = { kind: 'commit-files'; hash: string } | { kind: 'commit'; hash: string; path?: string; originalPath?: string; expanded?: boolean } | { kind: 'staged' | 'worktree'; path: string; expanded?: boolean }
 export interface DiffResult extends GitExecutionResult {
+  files?: DiffFile[]
   text?: string
   truncated?: boolean
 }

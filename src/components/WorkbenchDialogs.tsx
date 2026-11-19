@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, ArchiveRestore, GitPullRequest, LoaderCircle, RotateCcw, ShieldCheck } from 'lucide-react'
 import { operationPolicy } from '../../shared/plan.mjs'
+import { DiffMessage, DiffReview, FileNavigator } from '@/components/DiffReview'
 import { RiskBadge } from '@/components/PlanInspector'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { CommitNode, DiffRequest, DiffResult, Recipe, RecoveryRecord, ReflogEntry, RepoSnapshot } from '@/types/git'
@@ -62,50 +63,65 @@ export function RollbackDialog({ record, onClose, onConfirm, demo, busy }: {
 
 export type DiffTarget = { file: string; originalPath?: string; staged: boolean; unstaged: boolean } | { commit: CommitNode }
 
+function useDiff(request: DiffRequest | null, load: (request: DiffRequest) => Promise<DiffResult>) {
+  const [reply, setReply] = useState<{ request: DiffRequest; result: DiffResult }>()
+  useEffect(() => {
+    if (!request) return
+    let active = true
+    const receive = (result: DiffResult) => { if (active) setReply({ request, result }) }
+    void load(request).then(receive, (error: unknown) => receive({ ok: false, message: String(error) }))
+    return () => { active = false }
+  }, [request, load])
+  return request === reply?.request ? reply?.result : undefined
+}
+
 export function DiffDialog({ target, loadDiff, onClose }: {
   target: DiffTarget
   loadDiff: (request: DiffRequest) => Promise<DiffResult>
   onClose: () => void
 }) {
   const [kind, setKind] = useState<'worktree' | 'staged'>('file' in target && !target.unstaged ? 'staged' : 'worktree')
-  const [results, setResults] = useState<Partial<Record<DiffRequest['kind'], DiffResult>>>({})
-  const requestKind = 'commit' in target ? 'commit' : kind
-  const result = results[requestKind]
-  useEffect(() => {
-    let active = true
-    const request: DiffRequest = 'commit' in target ? { kind: 'commit', hash: target.commit.hash } : { kind, path: target.file }
-    void loadDiff(request).then((next) => {
-      if (active) setResults((previous) => ({ ...previous, [request.kind]: next }))
-    }).catch((error: unknown) => {
-      if (active) setResults((previous) => ({ ...previous, [request.kind]: { ok: false, message: String(error) } }))
-    })
-    return () => { active = false }
-  }, [kind, loadDiff, target])
-
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="diff-dialog">
-        <DialogHeader>
-          <DialogTitle>{'commit' in target ? '提交差异' : '文件差异'}</DialogTitle>
-          <DialogDescription>{'commit' in target ? `${target.commit.shortHash} · ${target.commit.message}` : [target.originalPath, target.file].filter(Boolean).join(' → ')}</DialogDescription>
-        </DialogHeader>
-        {'file' in target && target.staged && target.unstaged && (
-          <div className="segmented-control" aria-label="差异范围">
-            <button type="button" className={kind === 'worktree' ? 'active' : ''} aria-pressed={kind === 'worktree'} onClick={() => setKind('worktree')}>工作区</button>
-            <button type="button" className={kind === 'staged' ? 'active' : ''} aria-pressed={kind === 'staged'} onClick={() => setKind('staged')}>已暂存</button>
-          </div>
-        )}
-        {!result && <p className="detail-message" role="status"><LoaderCircle className="spin" />正在读取差异…</p>}
-        {result && !result.ok && <p className="form-error" role="alert">{result.diagnosis?.evidence || result.message}</p>}
-        {result?.ok && result.text && <pre className="diff-output" tabIndex={0}>{result.text.split('\n').map((line, index) => (
-          <span key={index} className={line.startsWith('+++') || line.startsWith('---') || line.startsWith('@@') ? 'diff-header'
-            : line.startsWith('+') ? 'diff-add' : line.startsWith('-') ? 'diff-remove' : undefined}>{line}{'\n'}</span>
-        ))}</pre>}
-        {result?.ok && !result.text && <p className="detail-message">此范围没有差异。</p>}
-        {result?.truncated && <p className="detail-message">显示前 100,000 个字符。</p>}
-      </DialogContent>
-    </Dialog>
-  )
+  const [query, setQuery] = useState('')
+  const [selection, setSelection] = useState('')
+  const [showFiles, setShowFiles] = useState(false)
+  const [expandedPath, setExpandedPath] = useState<string>()
+  const [split, setSplit] = useState(() => window.innerWidth >= 1100)
+  const listRequest = useMemo<DiffRequest | null>(() => 'commit' in target ? { kind: 'commit-files', hash: target.commit.hash } : null, [target])
+  const manifest = useDiff(listRequest, loadDiff)
+  const files = manifest?.files
+  const term = query.trim().toLowerCase()
+  const visible = useMemo(() => files?.filter(f => [f.path, f.originalPath].some(p => p?.toLowerCase().includes(term))) ?? [], [files, term])
+  const file = visible.find(f => f.path === selection) ?? visible[0]
+  const path = 'file' in target ? target.file : file?.path ?? ''
+  const scopeKey = kind + ':' + path
+  const expanded = expandedPath === scopeKey
+  const request = useMemo<DiffRequest | null>(() => {
+    if ('file' in target) return { kind, path: target.file, expanded }
+    return file ? { kind: 'commit', hash: target.commit.hash, path: file.path, originalPath: file.originalPath, expanded } : null
+  }, [expanded, file, kind, target])
+  const result = useDiff(request, loadDiff)
+  return <Dialog open onOpenChange={open => { if (!open) onClose() }}>
+    <DialogContent className="diff-dialog">
+      <DialogHeader className="diff-title">
+        <DialogTitle>{'commit' in target ? '提交差异' : '文件差异'}</DialogTitle>
+        <DialogDescription>{'commit' in target ? <><code>{target.commit.shortHash}</code> {target.commit.message}</>
+          : [target.originalPath, target.file].filter(Boolean).join(' → ')}</DialogDescription>
+      </DialogHeader>
+      {'file' in target && target.staged && target.unstaged && <div className="diff-scope segmented-control" aria-label="差异范围">
+        <button className={kind === 'worktree' ? 'active' : ''} aria-pressed={kind === 'worktree'} onClick={() => setKind('worktree')}>工作区</button>
+        <button className={kind === 'staged' ? 'active' : ''} aria-pressed={kind === 'staged'} onClick={() => setKind('staged')}>已暂存</button>
+      </div>}
+      <div className={'diff-body' + (files?.length ? ' has-files' : '') + (showFiles ? ' show-files' : '')}>
+        {!!files?.length && <FileNavigator files={files} visible={visible} current={file?.path} query={query} onQuery={setQuery}
+          onSelect={path => { setSelection(path); setShowFiles(false) }} />}
+        {'commit' in target && !files?.length ? <DiffMessage result={manifest} empty="此提交没有文件变更。" />
+          : path ? <DiffReview key={scopeKey} file={file} path={path} result={result} split={split} onSplit={setSplit}
+            onExpand={expanded ? undefined : () => setExpandedPath(scopeKey)}
+            onShowFiles={files?.length ? () => setShowFiles(true) : undefined} />
+          : <div className="diff-no-match"><p>没有匹配的文件</p><button className="secondary-button" onClick={() => setQuery('')}>清除筛选</button></div>}
+      </div>
+    </DialogContent>
+  </Dialog>
 }
 
 export function ReflogDialog({ entries, onClose, onRescue }: {

@@ -19,25 +19,60 @@ async function selectedFile(repo, filePath) {
   return { state, file, paths: [...new Set([file.path, file.originalPath].filter(Boolean))] }
 }
 
-function diffResult(text) {
-  const limit = 100_000
+function diffResult(text, expanded) {
+  const limit = expanded ? 1_000_000 : 100_000
   return { text: text.slice(0, limit), truncated: text.length > limit }
+}
+
+// With --raw --numstat -z, Git writes file pairs followed by line counts.
+function commitFiles(raw) {
+  const fields = raw.split('\0')
+  const files = []
+  let i = 0
+  while (fields[i]?.startsWith(':')) {
+    const status = fields[i++].split(' ').at(-1)[0]
+    const firstPath = fields[i++]
+    const renamed = status === 'R' || status === 'C'
+    files.push({ status, path: renamed ? fields[i++] : firstPath, originalPath: renamed ? firstPath : undefined })
+  }
+  const byPath = new Map(files.map((file) => [file.path, file]))
+  while (fields[i]) {
+    const match = /^(\d+|-)\t(\d+|-)\t([\s\S]*)$/.exec(fields[i++])
+    if (!match) throw new Error('无法解析提交文件统计。')
+    let name = match[3]
+    if (!name) { i++; name = fields[i++] }
+    const file = byPath.get(name)
+    if (file) {
+      file.added = match[1] === '-' ? null : Number(match[1])
+      file.removed = match[2] === '-' ? null : Number(match[2])
+    }
+  }
+  return files
 }
 
 async function inspectDiff(repo, request) {
   const git = repo.git
   const diff = { allow: ['ERR_CHILD_PROCESS_STDIO_MAXBUFFER'] }
-  if (request?.kind === 'commit') {
+  if (request?.kind === 'commit' || request?.kind === 'commit-files') {
     if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(request.hash)) throw new Error('提交哈希无效。')
-    return diffResult(await git(['show', '--format=', '--diff-merges=first-parent', ...diffFlags, request.hash, '--'], diff))
+    const show = ['show', '--format=', '--root', '--diff-merges=first-parent', '--find-renames', ...diffFlags]
+    if (request.kind === 'commit-files') {
+      const raw = await git([...show, '--raw', '--numstat', '-z', request.hash, '--'])
+      return { files: commitFiles(raw) }
+    }
+    // A path can be a file on one side and a directory on the other.
+    const paths = [request.originalPath, request.path].filter(Boolean).flatMap(name => [
+      ':(top,literal)' + name, ':(exclude,top,glob)' + name.replace(/[[\]*?\\]/g, char => '\\' + char) + '/**',
+    ])
+    return diffResult(await git([...show, '--patch', request.hash, '--', ...paths], diff), request.expanded)
   }
   if (!['staged', 'worktree'].includes(request?.kind)) throw new Error('请选择要查看的差异范围。')
   const { file, paths } = await selectedFile(repo, request.path)
   if (file.index === '?') {
     if (request.kind === 'staged') return diffResult('')
-    return diffResult(await git(['diff', '--no-index', ...diffFlags, '--', '/dev/null', `./${file.path}`], { allow: [1, ...diff.allow] }))
+    return diffResult(await git(['diff', '--no-index', ...diffFlags, '--', '/dev/null', `./${file.path}`], { allow: [1, ...diff.allow] }), request.expanded)
   }
-  return diffResult(await git(['--literal-pathspecs', 'diff', ...diffFlags, ...(request.kind === 'staged' ? ['--cached'] : []), '--', ...paths], diff))
+  return diffResult(await git(['--literal-pathspecs', 'diff', ...diffFlags, ...(request.kind === 'staged' ? ['--cached'] : []), '--', ...paths], diff), request.expanded)
 }
 
 async function readReflog(repo) {
@@ -341,7 +376,11 @@ function createGitService({ onProgress = () => {}, onRecord = async () => {}, lo
       } catch (error) { return fail(error) }
     },
     async inspectDiff(cwd, request) {
-      try { return await withRepository(cwd, async (repo) => ({ ok: true, ...await inspectDiff(repo, request) })) }
+      try {
+        const repo = await findRepository(cwd)
+        if (active.has(repo.commonDir)) throw new Error('该仓库正在执行另一项操作，请等待完成。')
+        return { ok: true, ...await inspectDiff(repo, request) }
+      }
       catch (error) { return fail(error) }
     },
     async readReflog(cwd) {

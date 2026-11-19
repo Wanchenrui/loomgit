@@ -645,13 +645,6 @@ svg { flex-shrink: 0; }
 .recent-list strong { color: var(--text-main); font-size: 13px; }
 .recent-list small { color: var(--text-muted); font-size: 11px; }
 .connection-fields { display: grid; gap: 12px; min-width: 0; padding: 0; border: 0; }
-.diff-dialog { width: min(960px, calc(100vw - 24px)); max-width: none !important; max-height: calc(100dvh - 28px); overflow: auto; background: var(--panel-bg) !important; border-color: var(--line) !important; }
-.diff-dialog [data-slot="dialog-description"] { overflow-wrap: anywhere; }
-.diff-output { max-height: 64dvh; margin: 0; padding: 12px 0; overflow: auto; border: 1px solid var(--line-soft); border-radius: 6px; background: var(--app-bg); color: var(--text-body); font-size: 12px; line-height: 1.55; }
-.diff-output span { display: block; width: max-content; min-width: 100%; padding: 0 12px; }
-.diff-output .diff-add { background: color-mix(in oklab, var(--branch-green) 9%, transparent); color: var(--branch-green); }
-.diff-output .diff-remove { background: color-mix(in oklab, var(--signal-red) 12%, transparent); color: var(--signal-red); }
-.diff-output .diff-header { color: var(--branch-blue); }
 .detail-message { display: flex; align-items: center; gap: 7px; color: var(--text-muted); font-size: 13px; }
 .detail-message svg { width: 16px; }
 .reflog-list { display: grid; gap: 6px; }

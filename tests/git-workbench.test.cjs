@@ -36,6 +36,47 @@ async function repository(t, { empty = false, name = '工作 repo', format = 'sh
   return { root, cwd, git, write, commit }
 }
 
+test('commit review lists every file and reads a literal path independently of the patch preview limit', async t => {
+  const { cwd, git, write } = await repository(t, { empty: true })
+  const service = createGitService()
+  const inspect = (hash, file) => service.inspectDiff(cwd, file ? { kind: 'commit', hash, ...file } : { kind: 'commit-files', hash })
+  await write('a-large.txt', 'large patch line\n'.repeat(8500))
+  await write('z [中文].txt', 'last file\n')
+  await write('image.bin', Buffer.from([0, 1, 2, 3]))
+  await git(['add', '-A'])
+  await git(['commit', '-m', 'root'])
+  const hash = (await git(['rev-parse', 'HEAD'])).trim()
+  const list = await inspect(hash)
+  assertOk(list)
+  assert.deepEqual(list.files.map(f => [f.path, f.status, f.added, f.removed]), [
+    ['a-large.txt', 'A', 8500, 0], ['image.bin', 'A', null, null], ['z [中文].txt', 'A', 1, 0],
+  ])
+  const [large, last] = await Promise.all([inspect(hash, list.files[0]), inspect(hash, list.files[2])])
+  assertOk(large)
+  assertOk(last)
+  assert.equal(large.truncated, true)
+  const expanded = await inspect(hash, { ...list.files[0], expanded: true })
+  assert.equal(expanded.truncated, false)
+  assert.match(expanded.text.slice(100_000), /large patch/)
+  assert.match(last.text, /\+last file/)
+  assert.doesNotMatch(last.text, /large patch/)
+  await git(['mv', 'z [中文].txt', '新名字.txt'])
+  await git(['rm', 'image.bin'])
+  await fs.mkdir(path.join(cwd, 'z [中文].txt'))
+  await write('z [中文].txt/child.txt', 'separate file\n')
+  await git(['add', '-A'])
+  await git(['commit', '-m', 'rename and remove'])
+  const next = (await git(['rev-parse', 'HEAD'])).trim()
+  const renamed = (await inspect(next)).files.find(f => f.status === 'R')
+  assert.equal(renamed.originalPath, 'z [中文].txt')
+  assert.equal(renamed.added, 0)
+  const renamePatch = (await inspect(next, renamed)).text
+  assert.match(renamePatch, /rename from z \[中文\]\.txt/)
+  assert.doesNotMatch(renamePatch, /separate file/)
+  await git(['commit', '--allow-empty', '-m', 'empty'])
+  assert.deepEqual((await inspect((await git(['rev-parse', 'HEAD'])).trim())).files, [])
+})
+
 function serviceWithRecords() {
   const records = new Map()
   return { records, service: createGitService({ onRecord: async (record) => records.set(record.id, structuredClone(record)) }) }

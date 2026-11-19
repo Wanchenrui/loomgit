@@ -1,4 +1,4 @@
-import type { DiffRequest, PlanStep, ReflogEntry, RecoveryRecord, RepoSnapshot } from '@/types/git'
+import type { DiffRequest, DiffResult, PlanStep, ReflogEntry, RecoveryRecord, RepoSnapshot } from '@/types/git'
 import { branchColors } from '@/data/git-data'
 
 export const demoSnapshot: RepoSnapshot = {
@@ -62,10 +62,21 @@ export function demoReflog(snapshot: RepoSnapshot): ReflogEntry[] {
   }))
 }
 
-export function demoDiff(request: DiffRequest) {
-  const name = request.kind === 'commit' ? 'src/components/GraphScene.tsx' : request.path
-  const worktree = request.kind === 'worktree'
-  return `diff --git a/${name} b/${name}\n--- a/${name}\n+++ b/${name}\n@@ -1,2 +1,2 @@\n-显示${worktree ? '当前' : '默认'} Git 视图\n+显示${worktree ? '更新后的' : '所选分支的'} Git 视图\n 保留操作记录\n`
+const demoPatches = [
+  { path: 'src/components/GraphScene.tsx', status: 'M', added: 2, removed: 2,
+    body: '@@ -12,3 +12,3 @@ function GraphScene() {\n-  const branch = branches[0]\n+  const branch = selectedBranch\n   const nodes = graph.nodes\n   return renderGraph(nodes, branch)\n@@ -48 +48 @@ function selectNode(id) {\n-  setFocus(null)\n+  setFocus(id)\n' },
+  { path: 'src/lib/branches.ts', status: 'A', added: 3, removed: 0,
+    body: '@@ -0,0 +1,3 @@\n+export function findBranch(branches, name) {\n+  return branches.find(branch => branch.name === name)\n+}\n' },
+  { path: 'README.md', status: 'M', added: 1, removed: 1,
+    body: '@@ -4,2 +4,2 @@\n-显示默认 Git 视图\n+显示所选分支的 Git 视图\n 保留操作记录\n' },
+]
+
+export function demoDiff(request: DiffRequest): DiffResult {
+  if (request.kind === 'commit-files') return { ok: true, message: '', files: demoPatches }
+  const patch = demoPatches.find((file) => file.path === request.path) ?? demoPatches[0]
+  const name = request.path ?? patch.path
+  const body = request.kind === 'commit' ? patch.body : '@@ -1,2 +1,2 @@\n-显示默认 Git 视图\n+显示' + (request.kind === 'worktree' ? '更新后的' : '已暂存的') + ' Git 视图\n 保留操作记录\n'
+  return { ok: true, message: '', text: 'diff --git a/' + name + ' b/' + name + '\n--- a/' + name + '\n+++ b/' + name + '\n' + body }
 }
 
 export function simulatePlan(snapshot: RepoSnapshot, steps: PlanStep[]): RepoSnapshot {
