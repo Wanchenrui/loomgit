@@ -75,7 +75,9 @@ async function run(){
     await until(() => js("!document.querySelector('.lg-drawer')"), 'commit drawer closed')
     await js("document.querySelector('[data-section=changes]').click()")
     await until(() => js("document.querySelectorAll('.lg-code-line.add').length === 1"), 'remaining worktree line')
-    await js("const line = document.querySelector('.lg-code-line.add'); line.click(); line.dispatchEvent(new KeyboardEvent('keydown', {key:'d', bubbles:true, cancelable:true}))")
+    await js("document.querySelector('.lg-code-line.add').click()")
+    await until(() => js("document.querySelector('.lg-selection-tools span')?.textContent.includes('1 行')"), 'discard selection')
+    await js("document.querySelector('.lg-code-line.add').dispatchEvent(new KeyboardEvent('keydown', {key:'d', bubbles:true, cancelable:true}))")
     await until(async () => {
       const error = await js("document.querySelector('.lg-alert')?.textContent")
       if (error) throw Error(error)

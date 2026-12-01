@@ -11,6 +11,29 @@ pub(crate) fn oid(repo: &Repository, bytes: &[u8]) -> Result<String> {
     .map_err(|e| e.to_string())
 }
 
+pub(crate) fn raw_gitdir(repo: &Repository) -> Result<tempfile::TempDir> {
+    let private = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let format = format!("--object-format={}", repo.native(false)?.object_hash());
+    let init = Repository::command(
+        private.path(),
+        &["init", "--bare", "--template=", &format, "."],
+    )
+    .output()
+    .map_err(|e| e.to_string())?;
+    if !init.status.success() {
+        return Err(String::from_utf8_lossy(&init.stderr).trim().to_owned());
+    }
+    let info = private.path().join("info");
+    fs::create_dir_all(&info).map_err(|e| e.to_string())?;
+    // info/attributes has priority over the source repository, system and user rules.
+    fs::write(
+        info.join("attributes"),
+        b"* -diff -text -eol -filter -ident -working-tree-encoding\n",
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(private)
+}
+
 pub(super) fn read(repo: &Repository, name: &str, path: &Path) -> Result<Vec<u8>> {
     let direct = fs::read(path);
     #[cfg(windows)]
@@ -39,9 +62,14 @@ fn trusted(
             return Ok(bytes);
         }
     }
-    let file = path.to_str().ok_or("工作树文件路径无效。")?;
+    let private = raw_gitdir(repo)?;
+    let parent = path.parent().ok_or("工作树文件路径无效。")?;
+    let file = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or("工作树文件路径无效。")?;
     let out = Repository::command(
-        &repo.cwd,
+        parent,
         &[
             "-c",
             "core.autocrlf=false",
@@ -56,6 +84,8 @@ fn trusted(
             file,
         ],
     )
+    .env("GIT_DIR", private.path())
+    .env("GIT_WORK_TREE", parent)
     .output()
     .map_err(|e| e.to_string())?;
     if !matches!(out.status.code(), Some(0 | 1)) {

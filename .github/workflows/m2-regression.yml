@@ -24,14 +24,18 @@ jobs:
         with:
           node-version: '22'
       - name: Run Rust regression tests
-        run: cargo test --locked
+        run: cargo test --locked --no-fail-fast
       - name: Build release daemon
+        id: daemon
+        if: ${{ !cancelled() }}
         run: cargo build --release --locked -p loomgit-daemon
       - name: Replay M1 and M2 via stdio
+        if: ${{ !cancelled() && steps.daemon.outcome == 'success' }}
         shell: pwsh
         run: |
           $env:LOOMGIT_DAEMON = (Resolve-Path (Join-Path 'target/release' $(if ($IsWindows) { 'loomgit-daemon.exe' } else { 'loomgit-daemon' }))).Path
           node tests/run-native.cjs
           exit $LASTEXITCODE
       - name: Run original Electron regression tests
+        if: ${{ !cancelled() }}
         run: node --test app/tests/git-workbench.test.cjs app/tests/updates.test.cjs

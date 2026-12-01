@@ -1,7 +1,7 @@
 mod bytes;
 mod io;
 use crate::repository::{require_checkout, selected, Repository, Result};
-pub(crate) use bytes::oid as raw_oid;
+pub(crate) use bytes::{oid as raw_oid, raw_gitdir};
 pub(crate) use io::{work_path, working};
 use io::{Entry, Format};
 use loomgit_patch::{eol, lines, sha256, Encoding, Patch, Row, BOM, UTF_8};

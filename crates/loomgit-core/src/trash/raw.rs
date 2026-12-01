@@ -93,22 +93,7 @@ pub(crate) fn replace(
     let native = repo.native(false)?;
     let old = image(&native, name, before)?;
     let new = image(&native, name, after)?;
-    let private = tempfile::tempdir().map_err(|e| e.to_string())?;
-    let format = format!("--object-format={}", native.object_hash());
-    checked(
-        Repository::command(
-            private.path(),
-            &["init", "--bare", "--template=", &format, "."],
-        )
-        .output(),
-    )?;
-    let info = private.path().join("info");
-    fs::create_dir_all(&info).map_err(|e| e.to_string())?;
-    fs::write(
-        info.join("attributes"),
-        b"* -diff -text -eol -filter -ident -working-tree-encoding\n",
-    )
-    .map_err(|e| e.to_string())?;
+    let private = crate::patch::raw_gitdir(repo)?;
     let git = || {
         let mut cmd = Repository::command(
             parent,
