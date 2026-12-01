@@ -1,0 +1,14 @@
+[workspace]
+members = ["crates/loomgit-protocol", "crates/loomgit-patch", "crates/loomgit-core", "crates/loomgit-daemon", "apps/desktop-tauri/src-tauri"]
+default-members = ["crates/loomgit-patch", "crates/loomgit-core", "crates/loomgit-protocol", "crates/loomgit-daemon"]
+resolver = "2"
+
+[workspace.package]
+version = "0.5.0"
+edition = "2021"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
+codegen-units = 1

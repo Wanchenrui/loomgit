@@ -1,0 +1,17 @@
+[package]
+name = "loomgit-core"
+version = "0.5.0"
+edition = "2021"
+
+[dependencies]
+loomgit-patch = { path = "../loomgit-patch" }
+gix = { version = "0.85", default-features = false, features = ["parallel", "revision", "blob-diff", "sha1", "sha256"] }
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+regex = "1"
+tempfile = "3"
+uuid = { version = "1", features = ["v4"] }
+dunce = "1"
+command-group = "5.0.1"
+fs2 = "0.4"

@@ -1,0 +1,7 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+  - "extensions/web"
+  - "extensions/vscode"
+allowBuilds:
+  esbuild: true

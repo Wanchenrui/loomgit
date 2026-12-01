@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-01",
+  "host": {
+    "product": "com.novo.platform.product",
+    "release": "NovoStudio 1.1.0",
+    "platform": "Eclipse 4.27",
+    "cdtCore": "8.1.0.202302271859",
+    "swt": "3.123.0.v20230220-1431",
+    "java": "17.0.1+12",
+    "egit": false
+  },
+  "isolation": {
+    "originalInstallation": "D:\\NovoStudio",
+    "verifiedOriginalConfigurationAndProfileHashes": 22,
+    "privateWorkspace": "%LOCALAPPDATA%\\LoomGitBuild\\novo-installed-m2\\run-tycho-bb72\\workspace"
+  },
+  "candidate": {
+    "offlineP2Sha256": "2CCECA94EC17479D6A319A9D9FF899479C727F62CA7E6A87D3305AF5B2B2AFC1",
+    "size": 5429577,
+    "daemonSha256": "BB72F86D753D830D79466DAEE0B0F1135BB90DCC23D40209F30503E2EBB45BDF",
+    "daemonSize": 5167616,
+    "installedBy": "Bundled Java 17, org.eclipse.equinox.p2.director, original profile, offline local site",
+    "installSeconds": 48.202,
+    "assertionsPassed": [
+      "Offline feature installation with folder-shaped core bundle",
+      "Installed Windows daemon SHA-256 matches the archived candidate",
+      "Actual NovoStudio.exe and its bundled Java started",
+      "No EGit present",
+      "CDT project nature active, org.eclipse.cdt.ui.editor.CEditor selected",
+      "The registered Alt+G command opened LoomGit's SWT browser"
+    ],
+    "status": "blocked",
+    "failedAt": "Local daemon launch before WebSocket handshake",
+    "timeLocal": "2026-12-01T18:36:44.512+08:00",
+    "error": "CreateProcess error=5; installed executable absent after failed attempt",
+    "securityEvent": "No matching detection event or name was available in Windows Defender, AppLocker or CodeIntegrity logs.",
+    "candidateArchive": "%LOCALAPPDATA%\\LoomGitBuild\\novo-installed-m2\\candidate-2CCECA94.zip",
+    "logs": [
+      "%LOCALAPPDATA%\\LoomGitBuild\\novo-installed-m2\\director-tycho-bb72.log",
+      "%LOCALAPPDATA%\\LoomGitBuild\\novo-installed-m2\\run-tycho-bb72\\workbench.log"
+    ]
+  },
+  "earlierBuild": {
+    "installedP2Sha256": "D2A31213D371B68A999283EF56B9068B6E5D85C3A40812A525EDE26300AE9C0A",
+    "assertionsPassed": [
+      "Encrypted RPC displayed the dirty file",
+      "Selected one line and verified only that line in Git's index",
+      "Multiline commit through the workbench",
+      "Unselected change remained in the working tree",
+      "A safe-discard attempt created a recovery ref"
+    ],
+    "failure": "The old file writer returned Windows error 17 during atomic replacement.",
+    "fixture": "sample.txt",
+    "originalSha256": "1FAF0045C2FD1CE964215985F80C8E095FDC95E07C1FEF6331444A071D740E97",
+    "headSha256": "6631FBA50539452C2F07B6AFE6109C6298C068A2DA65DFD6BDAFDD098E19B300",
+    "portableRegression": "cargo test -p loomgit-core --test patch vendor_discard_restore_and_reselect_verified_by_git -- --exact"
+  },
+  "rawViewChecks": {
+    "originalFixture": {"processSize": 32, "gitSize": 32, "gitOid": "e37a60dd422c22e491b38c252693c9324d6a6bf8", "rawOidVerified": true},
+    "protectedFixtureAfterOldWriter": {"processSize": 18, "processOid": "6e83493039faa1678fd46a041ded4545fdced073", "gitSize": 1042, "gitOid": "579d532825de2b73cb5311f3af2f98974c121ac8", "gitContent": "opaque binary", "rawOidVerified": true},
+    "portableReplay": "passed in 37.72s",
+    "policyOnInconsistentOpaqueView": "Reject before staging or creating a trash ref."
+  },
+  "runner": "tests/eclipse/Run-InstalledSmoke.ps1 -Install <private-product> -Target cdt -RunDirectory <new-run> -ProductLauncher NovoStudio.exe -ProvisionProbe -CdtEditor"
+}

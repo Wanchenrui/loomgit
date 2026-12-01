@@ -1,0 +1,262 @@
+pub mod askpass;
+mod recent;
+pub(crate) mod secure;
+pub mod transport;
+mod watcher;
+pub mod websocket;
+
+use loomgit_core::{remote, transaction, Repository};
+use loomgit_protocol::{respond, Error};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, RwLock};
+
+pub type NotifyClient = Arc<dyn Fn(Value) + Send + Sync>;
+
+#[derive(Default)]
+pub struct Service {
+    repositories: RwLock<HashMap<String, Arc<Repository>>>,
+    watchers: Mutex<HashMap<PathBuf, notify::RecommendedWatcher>>,
+    client: Option<NotifyClient>,
+    prompts: Arc<askpass::Prompts>,
+}
+
+const METHODS: &[&str] = &[
+    "initialize",
+    "remote.validateUrl",
+    "repository.open",
+    "repository.clone",
+    "recent.list",
+    "recent.remove",
+    "auth.reply",
+    "repository.snapshot",
+    "repository.diff",
+    "repository.changeIndex",
+    "repository.applyPatch",
+    "changelist.list",
+    "changelist.save",
+    "changelist.assign",
+    "changelist.stage",
+    "changelist.stash",
+    "trash.list",
+    "trash.restore",
+    "repository.reflog",
+    "plan.execute",
+    "recovery.list",
+    "recovery.rollback",
+];
+
+pub fn mutates(frame: &Value) -> bool {
+    fn write_request(entry: &Value) -> bool {
+        matches!(
+            entry["method"].as_str(),
+            Some(
+                "repository.clone"
+                    | "repository.changeIndex"
+                    | "repository.applyPatch"
+                    | "changelist.save"
+                    | "changelist.assign"
+                    | "changelist.stage"
+                    | "changelist.stash"
+                    | "trash.restore"
+                    | "plan.execute"
+                    | "recovery.rollback"
+            )
+        )
+    }
+    match frame.as_array() {
+        Some(batch) => batch.iter().any(write_request),
+        None => write_request(frame),
+    }
+}
+
+impl Service {
+    pub fn with_notifications(client: NotifyClient) -> Self {
+        Self {
+            client: Some(client),
+            ..Self::default()
+        }
+    }
+
+    pub fn write_key(&self, frame: &Value) -> String {
+        let frame = frame
+            .as_array()
+            .and_then(|events| events.iter().find(|e| mutates(e)))
+            .unwrap_or(frame);
+        let path = frame["params"]["repoPath"].as_str().unwrap_or("");
+        self.repositories
+            .read()
+            .unwrap()
+            .get(path)
+            .map(|r| r.common_dir.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
+
+    fn open(&self, path: &str) -> Result<Value, Error> {
+        let repo = Arc::new(Repository::open(path)?);
+        let canonical = repo.cwd.to_string_lossy().into_owned();
+        if let Some(client) = &self.client {
+            let mut watchers = self.watchers.lock().unwrap();
+            if !watchers.contains_key(&repo.cwd) {
+                watchers.insert(repo.cwd.clone(), watcher::watch(&repo, client.clone())?);
+            }
+        }
+        let snapshot = repo.snapshot()?;
+        recent::update(Some(&canonical), true)?;
+        let mut sessions = self.repositories.write().unwrap();
+        sessions.insert(canonical, repo.clone());
+        sessions.insert(path.to_owned(), repo);
+        Ok(snapshot)
+    }
+
+    pub fn dispatch(&self, frame: &Value) -> Option<Value> {
+        respond(frame, &|method, params| self.call(method, params))
+    }
+
+    fn call(&self, method: &str, params: &Value) -> Result<Value, Error> {
+        if !METHODS.contains(&method) {
+            return Err(Error::new(-32601, "未知的 RPC 方法。"));
+        }
+        if method == "initialize" {
+            return Ok(
+                json!({"name":"loomgit-daemon","version":env!("CARGO_PKG_VERSION"),"protocolVersion":1,"methods":METHODS}),
+            );
+        }
+        let field = |name: &str| {
+            params
+                .get(name)
+                .ok_or_else(|| Error::params(format!("缺少参数 {name}。")))
+        };
+        let string = |name: &str| {
+            field(name)?
+                .as_str()
+                .filter(|v| !v.is_empty())
+                .ok_or_else(|| Error::params(format!("{name} 必须是非空字符串。")))
+        };
+        if method == "remote.validateUrl" {
+            return Ok(json!(
+                remote::validate_url(string("url")?).map_err(Error::params)?
+            ));
+        }
+        match method {
+            "recent.list" => return Ok(json!(recent::update(None, false)?)),
+            "recent.remove" => return Ok(json!(recent::update(Some(string("repoPath")?), false)?)),
+            "auth.reply" => {
+                return Ok(self.prompts.answer(string("requestId")?, field("value")?)?)
+            }
+            "repository.clone" => {
+                let url = string("url")?;
+                if !Path::new(url).is_absolute() || !Path::new(url).is_dir() {
+                    remote::validate_url(url).map_err(Error::params)?;
+                }
+                let destination = string("destination")?;
+                let run = || Repository::clone_to(url, Path::new(destination));
+                if let Some(client) = &self.client {
+                    askpass::with_bridge(
+                        self.prompts.clone(),
+                        client.clone(),
+                        params.get("credential"),
+                        run,
+                    )??;
+                } else {
+                    run()?;
+                }
+                return self.open(destination);
+            }
+            _ => {}
+        }
+        let repo_path = string("repoPath")?;
+        if method == "repository.open" {
+            return self.open(repo_path);
+        }
+        let repo = self
+            .repositories
+            .read()
+            .map_err(|_| Error::new(-32603, "仓库会话不可用。"))?
+            .get(repo_path)
+            .cloned()
+            .ok_or_else(|| Error::new(-32001, "请先打开这个仓库。"))?;
+        let expected = match params.get("expected") {
+            Some(Value::Null) | None => None,
+            Some(value) if value.is_object() => Some(value),
+            Some(_) => return Err(Error::params("expected 需要包含已审阅的检出状态。")),
+        };
+        let result = match method {
+            "repository.snapshot" => repo.snapshot(),
+            "repository.diff" => repo.inspect_diff(field("request")?),
+            "repository.changeIndex" => {
+                repo.change_index(string("file")?, string("action")?, expected)
+            }
+            "repository.applyPatch" => repo.apply_patch(params),
+            "trash.list" => repo.trash_list(),
+            "trash.restore" => repo.trash_restore(params),
+            method if method.starts_with("changelist.") => {
+                repo.changelist(&method["changelist.".len()..], params)
+            }
+            "repository.reflog" => repo.read_reflog(),
+            "plan.execute" => {
+                let steps = field("steps")?;
+                let run = || {
+                    transaction::execute_plan(
+                        &repo,
+                        params
+                            .get("title")
+                            .and_then(Value::as_str)
+                            .filter(|v| !v.is_empty())
+                            .unwrap_or("操作组合"),
+                        steps,
+                        params.get("confirmations").unwrap_or(&Value::Null),
+                        expected,
+                    )
+                };
+                if let Some(client) = self.client.clone() {
+                    let progress_client = client.clone();
+                    let run = || {
+                        transaction::with_progress(
+                            Arc::new(move |params| {
+                                progress_client(
+                                    json!({"jsonrpc":"2.0","method":"plan.progress","params":params}),
+                                );
+                            }),
+                            run,
+                        )
+                    };
+                    if steps.as_array().is_some_and(|steps| {
+                        steps.iter().any(|step| {
+                            matches!(step["operation"].as_str(), Some("fetch" | "pull" | "push"))
+                        })
+                    }) {
+                        askpass::with_bridge(self.prompts.clone(), client, None, run)?
+                    } else {
+                        run()
+                    }
+                } else {
+                    run()
+                }
+            }
+            "recovery.list" => transaction::list_records(&repo),
+            "recovery.rollback" => transaction::rollback(&repo, string("recordId")?, expected),
+            _ => unreachable!(),
+        };
+        result.map_err(Error::from)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_remote_addresses_without_a_repository() {
+        let service = Service::default();
+        let call = |url: &str| {
+            service.dispatch(&json!({"jsonrpc":"2.0", "id":1, "method":"remote.validateUrl", "params":{"url":url}})).unwrap()
+        };
+        let address = "ssh://git@example.invalid/team/repo.git";
+        assert_eq!(call(address)["result"], address);
+        let rejected = call("https://alice:secret@example.invalid/team/repo.git");
+        assert_eq!(rejected["error"]["code"], -32602);
+        assert!(!rejected.to_string().contains("secret"));
+    }
+}

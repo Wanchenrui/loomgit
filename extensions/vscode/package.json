@@ -1,0 +1,54 @@
+{
+  "name": "@loomgit/vscode",
+  "displayName": "LoomGit 织仓",
+  "description": "多编码行级暂存与分篮子提交工作台",
+  "version": "0.5.0",
+  "publisher": "loomgit",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "main": "./extension.cjs",
+  "categories": [
+    "SCM Providers"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "loomgit.open",
+        "title": "LoomGit: 打开工作台"
+      },
+      {
+        "command": "loomgit.hide",
+        "title": "LoomGit: 返回编辑器"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "loomgit.open",
+        "key": "alt+g"
+      },
+      {
+        "command": "loomgit.hide",
+        "key": "escape",
+        "when": "activeWebviewPanelId == 'loomgit.workbench'"
+      }
+    ],
+    "views": {
+      "scm": [
+        {
+          "type": "webview",
+          "id": "loomgit.sidebar",
+          "name": "织仓工作台"
+        }
+      ]
+    }
+  }
+}

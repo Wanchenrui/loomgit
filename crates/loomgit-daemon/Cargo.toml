@@ -1,0 +1,15 @@
+[package]
+name = "loomgit-daemon"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+loomgit-core = { path = "../loomgit-core" }
+loomgit-protocol = { path = "../loomgit-protocol" }
+serde_json = "1"
+aes-gcm = "0.10"
+getrandom = "0.3"
+notify = "8"
+tungstenite = { version = "0.28", default-features = false, features = ["handshake"] }
+fs2 = "0.4"
+tempfile = "3"

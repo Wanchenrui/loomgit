@@ -1,25 +1,10 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+/target/
+node_modules/
+dist/
+/extensions/web/release-*/
+*.tsbuildinfo
+/apps/desktop-tauri/src-tauri/gen/
 
-node_modules
-dist
-dist-ssr
-release/
-*.local
-
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
-.DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+/LoomGit-织仓-v0.1.0-源码/
+/LoomGit-织仓-v0.1.0-源码.zip
+/LoomGit-SHA256.txt

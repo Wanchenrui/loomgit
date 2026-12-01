@@ -1,96 +1,13 @@
 {
-  "name": "loomgit",
-  "productName": "LoomGit 织仓",
+  "name": "loomgit-workspace",
+  "version": "0.5.0",
   "private": true,
-  "version": "0.3.1",
-  "description": "支持文件差异、选择暂存、操作组合与本地恢复的 Windows Git 客户端。",
-  "type": "module",
-  "main": "desktop/main.cjs",
-  "engines": {
-    "node": ">=22.12.0"
-  },
+  "packageManager": "pnpm@11.22.0",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "eslint .",
-    "preview": "vite preview",
-    "test": "node --test",
-    "desktop:dev": "node scripts/desktop-dev.mjs",
-    "desktop:start": "electron .",
-    "desktop:pack": "npm run build && electron-builder --win --x64 --dir --publish never",
-    "desktop:dist": "npm run build && electron-builder --win nsis zip --x64 --publish never",
-    "release:publish": "node scripts/publish-release.mjs"
-  },
-  "build": {
-    "appId": "com.loomgit.desktop",
-    "productName": "LoomGit 织仓",
-    "asar": true,
-    "npmRebuild": false,
-    "directories": {
-      "output": "release"
-    },
-    "files": [
-      "dist/**/*",
-      "desktop/**/*",
-      "shared/**/*",
-      "package.json"
-    ],
-    "publish": {
-      "provider": "github",
-      "owner": "Wanchenrui",
-      "repo": "loomgit-releases"
-    },
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        },
-        "zip"
-      ],
-      "icon": "public/icons/icon.ico",
-      "artifactName": "LoomGit-${version}-Windows-${arch}-Portable.${ext}"
-    },
-    "nsis": {
-      "include": "build/installer.nsh",
-      "artifactName": "LoomGit-Setup-${version}.${ext}",
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
-    }
-  },
-  "devDependencies": {
-    "@eslint/js": "^9.39.1",
-    "@radix-ui/react-dialog": "^1.1.15",
-    "@types/node": "^24.10.1",
-    "@types/react": "^19.2.5",
-    "@types/react-dom": "^19.2.3",
-    "@types/three": "^0.187.0",
-    "@vitejs/plugin-react": "^5.1.1",
-    "autoprefixer": "^10.4.23",
-    "clsx": "^2.1.1",
-    "electron": "^45.3.1",
-    "electron-builder": "^26.18.0",
-    "eslint": "^9.39.1",
-    "eslint-plugin-react-hooks": "^7.0.1",
-    "eslint-plugin-react-refresh": "^0.4.24",
-    "globals": "^16.5.0",
-    "lucide-react": "^0.562.0",
-    "postcss": "^8.5.6",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "tailwind-merge": "^3.4.0",
-    "tailwindcss": "^3.4.19",
-    "tailwindcss-animate": "^1.0.7",
-    "three": "^0.187.0",
-    "typescript": "~5.9.3",
-    "typescript-eslint": "^8.46.4",
-    "vite": "^7.2.4"
-  },
-  "dependencies": {
-    "electron-updater": "6.8.11"
+    "dev": "pnpm --filter @loomgit/desktop-tauri tauri dev",
+    "build": "pnpm --filter @loomgit/desktop-tauri build",
+    "desktop:build": "pnpm --filter @loomgit/desktop-tauri tauri build",
+    "test:baseline": "node --test app/tests/*.test.cjs",
+    "test:daemon": "cargo build --locked -p loomgit-daemon && node tests/run-native.cjs"
   }
 }

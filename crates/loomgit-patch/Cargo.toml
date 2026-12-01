@@ -1,0 +1,10 @@
+[package]
+name = "loomgit-patch"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+encoding_rs = "0.8"
+chardetng = "0.1"
+gix-imara-diff = "0.2"
+sha2 = "0.11"

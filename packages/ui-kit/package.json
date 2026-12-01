@@ -1,0 +1,23 @@
+{
+  "name": "@loomgit/ui-kit",
+  "version": "0.5.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test:plan": "node --test ../../tests/plan-m2.test.mjs"
+  },
+  "peerDependencies": { "react": "^19.2.0", "react-dom": "^19.2.0" },
+  "dependencies": {
+    "@git-diff-view/react": "0.1.8",
+    "lucide-react": "^0.562.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.5",
+    "@types/react-dom": "^19.2.3",
+    "@types/three": "^0.187.0",
+    "typescript": "~5.9.3"
+  }
+}

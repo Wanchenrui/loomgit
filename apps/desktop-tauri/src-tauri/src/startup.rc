@@ -1,0 +1,14 @@
+#include <windows.h>
+
+201 DIALOGEX 0, 0, 294, 95
+STYLE DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+EXSTYLE WS_EX_APPWINDOW
+CAPTION "LoomGit 织仓"
+FONT 9, "Microsoft YaHei UI"
+BEGIN
+    LTEXT           "打开本地仓库", 204, 12, 10, 258, 12
+    LTEXT           "仓库路径(&P)", -1, 12, 28, 200, 11
+    EDITTEXT        202, 12, 40, 270, 15, ES_AUTOHSCROLL
+    PUSHBUTTON      "选择文件夹(&F)", 203, 12, 67, 78, 17
+    DEFPUSHBUTTON   "打开(&O)", IDOK, 225, 67, 57, 17, WS_DISABLED
+END

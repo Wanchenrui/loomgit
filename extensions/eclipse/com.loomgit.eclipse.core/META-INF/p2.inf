@@ -1,0 +1,1 @@
+instructions.configure = org.eclipse.equinox.p2.touchpoint.natives.chmod(targetDir:${artifact.location},targetFile:bin/linux-x86_64/loomgit-daemon,permissions:755);

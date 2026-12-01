@@ -1,0 +1,97 @@
+package com.loomgit.eclipse.ui;
+
+import java.nio.file.Path;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import com.google.gson.*;
+import com.loomgit.eclipse.core.*;
+import org.eclipse.core.resources.*;
+import org.eclipse.core.runtime.*;
+import org.eclipse.jface.viewers.*;
+import org.eclipse.swt.*;
+import org.eclipse.swt.browser.*;
+import org.eclipse.swt.layout.*;
+import org.eclipse.swt.widgets.*;
+import org.eclipse.ui.*;
+
+final class WorkbenchPanel {
+    static Composite create(Composite parent, IWorkbenchWindow window, Runnable escape) {
+        Composite pane = new Composite(parent, SWT.NONE); pane.setLayout(new FillLayout());
+        Path path = selectedRepository(window);
+        if (path == null) {
+            Button choose = new Button(pane, SWT.PUSH); choose.setText("Open Git repository…");
+            choose.addListener(SWT.Selection, e -> {
+                String dir = new DirectoryDialog(pane.getShell()).open();
+                if (dir == null) return;
+                Path repo = CorePlugin.repository(Path.of(dir));
+                if (repo == null) { choose.setText("Choose a directory inside a Git repository…"); return; }
+                choose.dispose(); show(pane, repo, escape); pane.layout();
+            });
+        } else show(pane, path, escape);
+        return pane;
+    }
+    private static Path selectedRepository(IWorkbenchWindow window) {
+        IWorkbenchPage page = window.getActivePage();
+        Object selected = page.getSelection() instanceof IStructuredSelection ? ((IStructuredSelection)page.getSelection()).getFirstElement() : null;
+        IResource file = selected instanceof IAdaptable ? ((IAdaptable)selected).getAdapter(IResource.class) : null;
+        if (file == null && page.getActiveEditor() != null) file = page.getActiveEditor().getEditorInput().getAdapter(IResource.class);
+        if (file != null && file.getLocation() != null) return CorePlugin.repository(file.getLocation().toFile().toPath());
+        for (IProject project : ResourcesPlugin.getWorkspace().getRoot().getProjects()) {
+            if (project.isAccessible() && project.getLocation() != null) {
+                Path repo = CorePlugin.repository(project.getLocation().toFile().toPath());
+                if (repo != null) return repo;
+            }
+        }
+        return null;
+    }
+    private static void show(Composite pane, Path repo, Runnable escape) {
+        if (UIPlugin.get().getPreferenceStore().getBoolean("native")) { new NativePanel(pane, repo); return; }
+        Display display = pane.getDisplay();
+        Browser browser;
+        try {
+            String fixed = UIPlugin.get().getPreferenceStore().getString("edgeDir").trim();
+            if (!fixed.isEmpty()) System.setProperty("org.eclipse.swt.browser.EdgeDir", fixed);
+            browser = new Browser(pane, Platform.OS_WIN32.equals(Platform.getOS()) ? SWT.EDGE : SWT.WEBKIT);
+            if (UIPlugin.get().getBundle().getEntry("web/index.html") == null) {
+                browser.dispose(); throw new IllegalStateException("Workbench assets missing");
+            }
+        } catch (SWTError | RuntimeException failure) {
+            CorePlugin.log(failure); new NativePanel(pane, repo); return;
+        }
+        String theme = Platform.getPreferencesService().getString("org.eclipse.e4.ui.css.swt.theme", "themeid", "", null);
+        org.eclipse.swt.graphics.RGB background = pane.getBackground().getRGB();
+        boolean dark = theme.toLowerCase(Locale.ROOT).contains("dark")
+            || (299 * background.red + 587 * background.green + 114 * background.blue < 128000);
+        AtomicBoolean disposed = new AtomicBoolean();
+        CompletableFuture<WebSession> opening = CompletableFuture.supplyAsync(() -> {
+            try {
+                return new WebSession(frame -> {
+                    String method = frame.get("method").getAsString();
+                    if (method.equals("host.escape")) display.asyncExec(() -> { if (!pane.isDisposed()) escape.run(); });
+                    else if (method.equals("repository.changed")) CorePlugin.get().refresh(repo);
+                    else if (method.equals("host.status")) {
+                        Set<Path> paths = new HashSet<>();
+                        for (JsonElement p : frame.getAsJsonObject("params").getAsJsonArray("paths")) paths.add(repo.resolve(p.getAsString()).normalize());
+                        CorePlugin.get().status(repo, paths); Decorator.update();
+                    }
+                });
+            } catch (Exception e) { throw new CompletionException(e); }
+        });
+        browser.addListener(SWT.Dispose, e -> { disposed.set(true); opening.thenAccept(WebSession::close); });
+        opening.whenComplete((session, failure) -> {
+            if (disposed.get()) return;
+            display.asyncExec(() -> {
+                if (browser.isDisposed()) return;
+                if (failure != null) { CorePlugin.log(failure); browser.dispose(); new NativePanel(pane, repo); pane.layout(); return; }
+                browser.addLocationListener(new LocationAdapter() {
+                    @Override public void changing(LocationEvent e) {
+                        e.doit = e.location.equals("about:blank") || e.location.startsWith(session.origin + "/index.html");
+                    }
+                });
+                browser.setUrl(session.url(repo, dark));
+                browser.setFocus();
+            });
+        });
+    }
+}

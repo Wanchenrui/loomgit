@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.4"?>
+<plugin>
+  <extension point="org.eclipse.ui.commands"><command id="com.loomgit.eclipse.open" name="Open LoomGit Workbench"/></extension>
+  <extension point="org.eclipse.ui.handlers"><handler commandId="com.loomgit.eclipse.open" class="com.loomgit.eclipse.ui.OpenHandler"/></extension>
+  <extension point="org.eclipse.ui.bindings"><key commandId="com.loomgit.eclipse.open" contextId="org.eclipse.ui.contexts.window"
+      schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" sequence="ALT+G"/></extension>
+  <extension point="org.eclipse.ui.views">
+    <category id="com.loomgit.eclipse.category" name="LoomGit"/>
+    <view id="com.loomgit.eclipse.view" name="LoomGit Workbench" category="com.loomgit.eclipse.category" class="com.loomgit.eclipse.ui.WorkbenchView"/>
+  </extension>
+  <extension point="org.eclipse.ui.perspectives"><perspective id="com.loomgit.eclipse.perspective" name="LoomGit" class="com.loomgit.eclipse.ui.Perspective"/></extension>
+  <extension point="org.eclipse.ui.decorators">
+    <decorator id="com.loomgit.eclipse.dirty" label="LoomGit changes" lightweight="true" adaptable="true" state="true" class="com.loomgit.eclipse.ui.Decorator">
+      <enablement><objectClass name="org.eclipse.core.resources.IFile"/></enablement>
+    </decorator>
+  </extension>
+  <extension point="org.eclipse.ui.preferencePages"><page id="com.loomgit.eclipse.preferences" name="LoomGit" class="com.loomgit.eclipse.ui.Preferences"/></extension>
+  <extension point="org.eclipse.ui.startup"><startup class="com.loomgit.eclipse.ui.ProjectSessions"/></extension>
+</plugin>
