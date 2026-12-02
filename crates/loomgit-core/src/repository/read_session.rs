@@ -43,14 +43,35 @@ impl ReadSession {
 }
 
 fn config_contents(paths: &[PathBuf]) -> Option<Vec<Option<Vec<u8>>>> {
-    paths
-        .iter()
-        .map(|path| match fs::read(path) {
-            Ok(data) => Some(Some(data)),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Some(None),
-            Err(_) => None,
-        })
-        .collect()
+    fn read(paths: &[PathBuf]) -> Option<Vec<Option<Vec<u8>>>> {
+        paths
+            .iter()
+            .map(|path| match fs::read(path) {
+                Ok(data) => Some(Some(data)),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Some(None),
+                Err(_) => None,
+            })
+            .collect()
+    }
+
+    if !cfg!(windows) || paths.len() < 3 {
+        return read(paths);
+    }
+    std::thread::scope(|scope| {
+        let mut chunks = paths.chunks(paths.len().div_ceil(4));
+        let first = chunks.next()?;
+        let workers: io::Result<Vec<_>> = chunks
+            .map(|chunk| std::thread::Builder::new().spawn_scoped(scope, move || read(chunk)))
+            .collect();
+        let Ok(workers) = workers else {
+            return read(paths);
+        };
+        let mut contents = read(first)?;
+        for worker in workers {
+            contents.extend(worker.join().ok()??);
+        }
+        Some(contents)
+    })
 }
 
 fn config_paths(repo: &gix::Repository) -> Option<Vec<PathBuf>> {
