@@ -11,7 +11,8 @@ const { setTimeout: delay } = require('node:timers/promises')
 const { createSession } = require('./native-service.cjs')
 
 async function fixture(t, options) {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'loomgit-m2-'))
+  const tempRoot = await fs.realpath(os.tmpdir())
+  const dir = await fs.mkdtemp(path.join(tempRoot, 'loomgit-m2-'))
   const repoPath = path.join(dir, 'work')
   await fs.mkdir(repoPath)
   const git = (...args) => execFileSync('git', ['-C', repoPath, ...args], { windowsHide: true, encoding: 'utf8' })
