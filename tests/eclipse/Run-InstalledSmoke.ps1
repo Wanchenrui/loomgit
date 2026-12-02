@@ -19,8 +19,13 @@ $classes = Join-Path $run 'classes'
 New-Item -ItemType Directory -Force $repo,$classes | Out-Null
 $probe = Join-Path $PSScriptRoot 'smoke'
 $bundleIds = @('org.eclipse.osgi','org.eclipse.core.resources','org.eclipse.core.runtime','org.eclipse.core.jobs','org.eclipse.core.commands','org.eclipse.core.expressions','org.eclipse.equinox.common','org.eclipse.equinox.preferences','org.osgi.service.prefs','org.eclipse.ui','org.eclipse.ui.ide','org.eclipse.ui.workbench','org.eclipse.ui.workbench.texteditor','org.eclipse.jface','org.eclipse.jface.text','org.eclipse.text','org.eclipse.swt','org.eclipse.swt.win32.win32.x86_64')
+$sources = @("$probe\src\com\loomgit\eclipse\smoke\Probe.java")
+if ($CdtEditor) {
+    $bundleIds += 'org.eclipse.cdt.core'
+    $sources += (Join-Path $PSScriptRoot 'cdt\CdtFixture.java')
+}
 $cp = ($bundleIds | ForEach-Object { Get-ChildItem "$installPath\plugins\${_}_*.jar" | Select-Object -First 1 -ExpandProperty FullName }) -join ';'
-& javac --release 11 -encoding UTF-8 -d $classes -cp $cp "$probe\src\com\loomgit\eclipse\smoke\Probe.java"
+& javac --release 11 -encoding UTF-8 -d $classes -cp $cp @sources
 if ($LASTEXITCODE) { throw 'Smoke probe compilation failed' }
 $fixture = [Text.UTF8Encoding]::new($false)
 function Invoke-ProbeGit {
@@ -52,7 +57,8 @@ $jvm = "$env:JAVA_HOME\bin\java.exe"
 $vmArgs = @("-Dloomgit.smoke.result=$result","-Dloomgit.smoke.egit=$(($Target -eq 'egit').ToString().ToLower())",
     "-Dloomgit.smoke.cdtEditor=$($CdtEditor.IsPresent.ToString().ToLower())","-Dorg.eclipse.swt.browser.EdgeDataDir=$run\edge")
 $workbenchArgs = @('-install',$installPath,'-configuration',"$installPath\configuration",'-data',"$run\workspace",'-nosplash','-consolelog')
-if (!$ProvisionProbe) { $workbenchArgs += '-clean' }
+# The probe is rebuilt under a fixed symbolic name and version on each run.
+$workbenchArgs += '-clean'
 if ($ProductLauncher) {
     $jvm = (Resolve-Path (Join-Path $installPath $ProductLauncher)).Path
     if ([IO.Path]::GetDirectoryName($jvm) -ne $installPath) { throw 'Choose the product launcher in the private installation.' }

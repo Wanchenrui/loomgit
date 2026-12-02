@@ -203,9 +203,13 @@ public final class Probe implements IStartup {
         js("document.querySelector('.lg-drawer .lg-primary').click();return true");
         until("multiline commit through workbench", () -> git("log", "-1", "--format=%B").trim().equals("test: Eclipse host\n\nmultiline body"));
         check("unselected change kept", git("show", "HEAD:sample.txt").equals("base\nselected-add\n") && git("diff").contains("+remaining-add"));
-        until("discard remaining worktree change enabled", () -> js("const line=Array.from(document.querySelectorAll('.lg-code-line.add')).find(b=>b.textContent.includes('remaining-add')); const d=Array.from(document.querySelectorAll('.lg-selection-tools button')).find(b=>b.querySelector('kbd')?.textContent==='D');if(!line||!d||d.disabled)return false;line.click();return true"));
-        until("remaining single line selected for trash", () -> js("return document.querySelector('.lg-selection-tools span')?.textContent.includes('1 行')===true"));
-        js("Array.from(document.querySelectorAll('.lg-selection-tools button')).find(b=>b.querySelector('kbd')?.textContent==='D').click();return true");
+        until("discard remaining selected line to trash", () -> js(
+            "const line=[...document.querySelectorAll('.lg-code-line.add')].find(x=>x.textContent.includes('remaining-add'));"
+            + "const tools=document.querySelector('.lg-selection-tools');"
+            + "if(!line||!tools)return false;"
+            + "if(!tools.querySelector('span')?.textContent.includes('1 行')){line.click();return false;}"
+            + "const d=[...tools.querySelectorAll('button')].find(b=>b.querySelector('kbd')?.textContent==='D');"
+            + "if(!d||d.disabled)return false;d.click();return true"));
         until("safe discard preserved commit and created trash ref", () -> git("hash-object","--no-filters","--","sample.txt").trim().equals(git("rev-parse","HEAD:sample.txt").trim()) && !git("for-each-ref","--format=%(refname)","refs/loomgit/trash").isBlank());
         String discardedRef = git("for-each-ref","--format=%(refname)","refs/loomgit/trash").trim().split("\\s+")[0];
         js("document.querySelector('[data-section=recovery]').click();return true");
@@ -221,13 +225,9 @@ public final class Probe implements IStartup {
         Files.createFile(result.resolveSibling("request-external"));
         until("IResource.refreshLocal observed external file", () -> project.getFile("external-refresh.txt").exists());
         if (cdtEditor) {
-            org.osgi.framework.Bundle cdt = Platform.getBundle("org.eclipse.cdt.core");
-            Class<?> modelType = cdt.loadClass("org.eclipse.cdt.core.model.CoreModel");
-            Class<?> translationUnit = cdt.loadClass("org.eclipse.cdt.core.model.ITranslationUnit");
-            Object model = modelType.getMethod("getDefault").invoke(null);
-            java.lang.reflect.Method create = modelType.getMethod("create", IFile.class);
+            var translationUnit = Class.forName("com.loomgit.eclipse.smoke.CdtFixture").getMethod("isTranslationUnit", IFile.class);
             IFile external = project.getFile("external-refresh.c");
-            until("external C file appeared in CDT model", () -> external.exists() && translationUnit.isInstance(create.invoke(model, external)));
+            until("external C file appeared in CDT model", () -> external.exists() && Boolean.TRUE.equals(translationUnit.invoke(null, external)));
         }
         if (egit) until("LoomGit bridge dispatched IndexChangedEvent to JGit", () -> bridgeEvents.get() > 0);
         Shell overlay = ui(() -> browser.getShell());
