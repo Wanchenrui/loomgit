@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-01",
+  "date": "2026-12-02",
   "host": {
     "product": "com.novo.platform.product",
     "release": "NovoStudio 1.1.0",
@@ -12,9 +12,70 @@
   "isolation": {
     "originalInstallation": "D:\\NovoStudio",
     "verifiedOriginalConfigurationAndProfileHashes": 22,
-    "privateWorkspace": "%LOCALAPPDATA%\\LoomGitBuild\\novo-installed-m2\\run-tycho-bb72\\workspace"
+    "privateWorkspace": "%LOCALAPPDATA%/LoomGitBuild/novo-installed-m2/run-final-source-root-clean/workspace"
   },
-  "candidate": {
+  "earlierBuild": {
+    "installedP2Sha256": "D2A31213D371B68A999283EF56B9068B6E5D85C3A40812A525EDE26300AE9C0A",
+    "assertionsPassed": [
+      "Encrypted RPC displayed the dirty file",
+      "Selected one line and verified only that line in Git's index",
+      "Multiline commit through the workbench",
+      "Unselected change remained in the working tree",
+      "A safe-discard attempt created a recovery ref"
+    ],
+    "failure": "The old file writer returned Windows error 17 during atomic replacement.",
+    "fixture": "sample.txt",
+    "originalSha256": "1FAF0045C2FD1CE964215985F80C8E095FDC95E07C1FEF6331444A071D740E97",
+    "headSha256": "6631FBA50539452C2F07B6AFE6109C6298C068A2DA65DFD6BDAFDD098E19B300",
+    "portableRegression": "cargo test -p loomgit-core --test patch vendor_discard_restore_and_reselect_verified_by_git -- --exact"
+  },
+  "rawViewChecks": {
+    "originalFixture": {
+      "processSize": 32,
+      "gitSize": 32,
+      "gitOid": "e37a60dd422c22e491b38c252693c9324d6a6bf8",
+      "rawOidVerified": true
+    },
+    "protectedFixtureAfterOldWriter": {
+      "processSize": 18,
+      "processOid": "6e83493039faa1678fd46a041ded4545fdced073",
+      "gitSize": 1042,
+      "gitOid": "579d532825de2b73cb5311f3af2f98974c121ac8",
+      "gitContent": "opaque binary",
+      "rawOidVerified": true
+    },
+    "portableReplay": "passed in 37.72s",
+    "policyOnInconsistentOpaqueView": "Reject before staging or creating a trash ref."
+  },
+  "runner": "tests/eclipse/Run-InstalledSmoke.ps1 -Install <private-product> -Target cdt -RunDirectory <new-run> -ProductLauncher NovoStudio.exe -ProvisionProbe -CdtEditor",
+  "finalArchive": {
+    "sha256": "6A3D7E80B138497663B80B17EB960B28C69A730D3445BA424F1BE936FDB93CC2",
+    "size": 5432297,
+    "daemonSha256": "953C0984E85BEB51423DC497925CD8521D94E289D9C4EF770BC49C3F5116C1FF",
+    "daemonSize": 5172736,
+    "installSeconds": 43.12,
+    "passed": true,
+    "checks": [
+      "Product/JVM",
+      "EGit absent",
+      "CDT CEditor",
+      "Alt+G",
+      "AES-GCM WebSocket",
+      "dirty decoration [M]",
+      "single-line Git index",
+      "multiline commit",
+      "discard",
+      "restore original Git blob",
+      "re-select restored line",
+      "external file refreshLocal",
+      "external C translation unit",
+      "Esc original editor/caret",
+      "native SWT stage",
+      "native SWT multiline commit"
+    ],
+    "log": "%LOCALAPPDATA%/LoomGitBuild/novo-installed-m2/run-final-source-root-clean/workbench.log"
+  },
+  "previousCandidate": {
     "offlineP2Sha256": "2CCECA94EC17479D6A319A9D9FF899479C727F62CA7E6A87D3305AF5B2B2AFC1",
     "size": 5429577,
     "daemonSha256": "BB72F86D753D830D79466DAEE0B0F1135BB90DCC23D40209F30503E2EBB45BDF",
@@ -39,27 +100,5 @@
       "%LOCALAPPDATA%\\LoomGitBuild\\novo-installed-m2\\director-tycho-bb72.log",
       "%LOCALAPPDATA%\\LoomGitBuild\\novo-installed-m2\\run-tycho-bb72\\workbench.log"
     ]
-  },
-  "earlierBuild": {
-    "installedP2Sha256": "D2A31213D371B68A999283EF56B9068B6E5D85C3A40812A525EDE26300AE9C0A",
-    "assertionsPassed": [
-      "Encrypted RPC displayed the dirty file",
-      "Selected one line and verified only that line in Git's index",
-      "Multiline commit through the workbench",
-      "Unselected change remained in the working tree",
-      "A safe-discard attempt created a recovery ref"
-    ],
-    "failure": "The old file writer returned Windows error 17 during atomic replacement.",
-    "fixture": "sample.txt",
-    "originalSha256": "1FAF0045C2FD1CE964215985F80C8E095FDC95E07C1FEF6331444A071D740E97",
-    "headSha256": "6631FBA50539452C2F07B6AFE6109C6298C068A2DA65DFD6BDAFDD098E19B300",
-    "portableRegression": "cargo test -p loomgit-core --test patch vendor_discard_restore_and_reselect_verified_by_git -- --exact"
-  },
-  "rawViewChecks": {
-    "originalFixture": {"processSize": 32, "gitSize": 32, "gitOid": "e37a60dd422c22e491b38c252693c9324d6a6bf8", "rawOidVerified": true},
-    "protectedFixtureAfterOldWriter": {"processSize": 18, "processOid": "6e83493039faa1678fd46a041ded4545fdced073", "gitSize": 1042, "gitOid": "579d532825de2b73cb5311f3af2f98974c121ac8", "gitContent": "opaque binary", "rawOidVerified": true},
-    "portableReplay": "passed in 37.72s",
-    "policyOnInconsistentOpaqueView": "Reject before staging or creating a trash ref."
-  },
-  "runner": "tests/eclipse/Run-InstalledSmoke.ps1 -Install <private-product> -Target cdt -RunDirectory <new-run> -ProductLauncher NovoStudio.exe -ProvisionProbe -CdtEditor"
+  }
 }

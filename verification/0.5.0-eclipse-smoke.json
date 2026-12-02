@@ -1,0 +1,118 @@
+{
+  "date": "2026-12-02",
+  "build": {
+    "jdk": "Temurin 21.0.13.1+2-LTS",
+    "maven": "3.9.9",
+    "tycho": "4.0.13",
+    "classFileMajor": 55,
+    "offlineRepository": "dist/LoomGit-0.5.0-windows-x64/loomgit-eclipse-p2-0.5.0.zip"
+  },
+  "standardEclipse": {
+    "product": "org.eclipse.platform.ide",
+    "platform": "4.32",
+    "java": "21.0.13.1+2-LTS",
+    "testedArchiveSha256": "6A3D7E80B138497663B80B17EB960B28C69A730D3445BA424F1BE936FDB93CC2",
+    "reports": [
+      {
+        "target": "EGit 6.9.0.202403050737-r",
+        "passed": true,
+        "log": "%LOCALAPPDATA%/LoomGitBuild/standard-final-6a3d-egit/run-final/workbench.log",
+        "directorSeconds": 16.731,
+        "installedWindowsDaemonSha256": "953C0984E85BEB51423DC497925CD8521D94E289D9C4EF770BC49C3F5116C1FF"
+      },
+      {
+        "target": "CDT 11.5.0.202406181454 without EGit",
+        "passed": true,
+        "log": "%LOCALAPPDATA%/LoomGitBuild/standard-final-6a3d-cdt/run-final/workbench.log",
+        "directorSeconds": 16.443,
+        "installedWindowsDaemonSha256": "953C0984E85BEB51423DC497925CD8521D94E289D9C4EF770BC49C3F5116C1FF"
+      }
+    ],
+    "checks": [
+      "Alt+G opened SWT Edge",
+      "AES-GCM WebSocket status",
+      "single-line stage verified from the Git index",
+      "multiline commit and unselected change retained",
+      "safe discard and trash ref",
+      "trash restore equals the original raw Git blob and its line can be selected again",
+      "EGit target delivered the IndexChangedEvent to JGit",
+      "CDT target showed [M] without EGit and recognized the external C translation unit",
+      "external file appeared as IResource",
+      "Esc returned focus and original caret",
+      "pure SWT stage and multiline commit verified with Git"
+    ]
+  },
+  "renesas": {
+    "product": "com.renesas.ide.e2studio.product",
+    "release": "e² studio v24.7.0",
+    "java": "17.0.10+7",
+    "egit": "6.9.0.202403050737-r",
+    "cdtCore": "8.4.0.202406130740",
+    "isolation": "%LOCALAPPDATA%/LoomGitBuild/e2studio-2024-07-test",
+    "nativeLauncher": "e2studio.exe",
+    "candidate": {
+      "testedArchiveSha256": "2CCECA94EC17479D6A319A9D9FF899479C727F62CA7E6A87D3305AF5B2B2AFC1",
+      "offlineDirectorSeconds": 130.414,
+      "nativePayloadMatched": "BB72F86D753D830D79466DAEE0B0F1135BB90DCC23D40209F30503E2EBB45BDF",
+      "folderShapedCore": true,
+      "log": "%LOCALAPPDATA%/LoomGitBuild/e2studio-2024-07-test/run-director-bb72/workbench.log",
+      "coldStart": {
+        "runtimeVerified": true,
+        "probeReached": false,
+        "reason": "Vendor cold installation spent the 12-minute timeout resolving bundles before the probe ran."
+      }
+    },
+    "previousArchive": {
+      "sha256": "1477A7701E196A1D8ABB7F63E78B7984A96329575F81E502FB74A765661A271C",
+      "passed": [
+        "actual Renesas product and Java 17 started",
+        "Alt+G WebView2",
+        "single-line stage verified from Git index",
+        "multiline commit"
+      ],
+      "firstFailure": "Win32 ERROR_NOT_SAME_DEVICE (17) during atomic worktree discard",
+      "completeWorkbenchPassed": false
+    },
+    "finalArchive": {
+      "sha256": "6A3D7E80B138497663B80B17EB960B28C69A730D3445BA424F1BE936FDB93CC2",
+      "offlineDirectorSeconds": 61.723,
+      "installWallSeconds": 193.76,
+      "installedWindowsDaemonSha256": "953C0984E85BEB51423DC497925CD8521D94E289D9C4EF770BC49C3F5116C1FF",
+      "completeWorkbenchPassed": true,
+      "checks": [
+        "actual Renesas native launcher with Java 17 and CDT CEditor",
+        "AES-GCM loopback session, single line staging, multiline commit",
+        "discard, restore original Git blob and reselect line",
+        "external C file recognized as CDT translation unit",
+        "IndexChangedEvent dispatched to JGit",
+        "Esc restored focus and original caret",
+        "native SWT fallback staged and committed a multiline message"
+      ],
+      "log": "%LOCALAPPDATA%/LoomGitBuild/e2studio-final/run-final-cdt-model/workbench.log"
+    }
+  },
+  "novoStudio": {
+    "product": "com.novo.platform.product",
+    "evidence": "verification/0.5.0-novostudio-smoke.json",
+    "completeWorkbenchPassed": true,
+    "testedArchiveSha256": "6A3D7E80B138497663B80B17EB960B28C69A730D3445BA424F1BE936FDB93CC2"
+  },
+  "linux": {
+    "architecture": "x86_64-unknown-linux-musl",
+    "webView": "SWT.WEBKIT",
+    "guiExecuted": false,
+    "p2PermissionAction": "org.eclipse.equinox.p2.touchpoint.natives.chmod(targetDir:${artifact.location},targetFile:bin/linux-x86_64/loomgit-daemon,permissions:755);",
+    "corePlatformFilter": "(&(osgi.arch=x86_64)(|(osgi.os=linux)(osgi.os=win32)))",
+    "metadataVerifiedOn": "6A3D7E80B138497663B80B17EB960B28C69A730D3445BA424F1BE936FDB93CC2"
+  },
+  "finalArchive": {
+    "sha256": "6A3D7E80B138497663B80B17EB960B28C69A730D3445BA424F1BE936FDB93CC2",
+    "size": 5432297,
+    "windowsDaemonSha256": "953C0984E85BEB51423DC497925CD8521D94E289D9C4EF770BC49C3F5116C1FF",
+    "windowsDaemonSize": 5172736,
+    "linuxDaemonSha256": "537F7458F7159D54DE27900CB8E85D7D2923819CA6F22C404283061B3A5E057B",
+    "linuxDaemonSize": 5698672,
+    "bundleClasses": 17,
+    "classMajor": 55
+  }
+}

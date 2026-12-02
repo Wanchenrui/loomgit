@@ -1,0 +1,129 @@
+{
+  "desktop": {
+    "installer": {
+      "name": "LoomGit_0.5.0_x64-setup.exe",
+      "sizeBytes": 3341828,
+      "sha256": "2a18fd7c521cbf7aefd11db64a55f959632d861690a7cb7a6ca9cb5670ba4520"
+    },
+    "extractedProgram": {
+      "name": "loomgit-desktop.exe",
+      "sizeBytes": 9690112,
+      "sha256": "b3911c70b254c003acf6305a04c86bf8d473f6eb6ddfc4fd66d1c88379e872a0"
+    },
+    "webView2Loader": {
+      "name": "WebView2Loader.dll",
+      "sizeBytes": 160880,
+      "sha256": "86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5"
+    },
+    "testDate": "2026-12-02",
+    "entryPoint": "node tests/desktop-m2.cjs <extracted-exe>",
+    "passed": [
+      "open repository by command line",
+      "stage one selected line",
+      "commit multiline body",
+      "preserve CRLF and missing final newline",
+      "discard to trash ref with matching Git raw OID",
+      "restore identical Git raw bytes"
+    ],
+    "screenshot": "verification/0.5.0-桌面单行暂存.png",
+    "coldStart": {
+      "entryPoint": "tests/bench-desktop.ps1 -Executable <extracted-exe> -Samples 5",
+      "definition": "Process creation to first externally responsive, visible and enabled native path and Browse controls, with an empty WebView2 profile per launch",
+      "medianTargetMs": 200,
+      "results": [
+        {
+          "condition": "During vendor P2 provisioning and daemon acceptance tests",
+          "samplesMs": [
+            799.3,
+            398.71,
+            539.56,
+            502.38,
+            469.33
+          ],
+          "medianMs": 502.38,
+          "processStartReturnedMs": [
+            478.03,
+            109.87,
+            203.31,
+            98.28,
+            232.24
+          ],
+          "repositoryVisibleMs": [
+            9631,
+            13674,
+            5038,
+            5751,
+            7460
+          ],
+          "verifiedCommitFile": "src/types/git.ts",
+          "verifiedCommitSamples": 5
+        },
+        {
+          "condition": "After daemon benchmark finished; ordinary Windows desktop services running",
+          "samplesMs": [
+            242.15,
+            176.46,
+            646.3,
+            171.22,
+            184.13
+          ],
+          "medianMs": 184.13,
+          "processStartReturnedMs": [
+            67.46,
+            47.17,
+            76.33,
+            54.27,
+            53.53
+          ],
+          "repositoryVisibleMs": [
+            2958,
+            2770,
+            4314,
+            3030,
+            3018
+          ],
+          "verifiedCommitFile": "src/types/git.ts",
+          "verifiedCommitSamples": 5
+        }
+      ],
+      "referenceRunMedianMs": 184.13,
+      "passed": true
+    }
+  },
+  "vscode": {
+    "vsix": {
+      "name": "loomgit-vscode-0.5.0.vsix",
+      "sizeBytes": 2739216,
+      "sha256": "9f8b24e05cfbd8298387761306769e738e825a7df63492ba42bddc16ab4829aa"
+    },
+    "testDate": "2026-12-01",
+    "installedDaemonSha256": "953c0984e85beb51423dc497925cd8521d94e289d9c4ef770bc49c3f5116c1ff",
+    "entryPoint": "node tests/vscode-smoke.cjs <Code.exe> <vsix> <mode>",
+    "results": [
+      {
+        "mode": "standalone",
+        "installed": true,
+        "scmView": true,
+        "shortcut": "Alt+G",
+        "handshake": true,
+        "staged": 1,
+        "multilineCommit": true,
+        "externalRefresh": true,
+        "focusRestored": "Ln 2, Col 3",
+        "version": "1.146.0"
+      },
+      {
+        "mode": "builtin",
+        "installed": true,
+        "scmView": true,
+        "shortcut": "Alt+G",
+        "handshake": true,
+        "staged": 1,
+        "multilineCommit": true,
+        "externalRefresh": true,
+        "focusRestored": "Ln 2, Col 3",
+        "version": "1.146.0"
+      }
+    ]
+  }
+}
