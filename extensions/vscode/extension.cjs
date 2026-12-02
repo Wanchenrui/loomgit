@@ -122,7 +122,13 @@ function activate(context) {
       if (frame.method === 'host.escape') {await hide(); return}
       if (frame.jsonrpc !== '2.0' || !Number.isSafeInteger(frame.id)) return
       let reply
-      try {reply = {result:await rpc(frame.method,frame.params)}} catch(e){reply = {error:{code:-32000,message:e.message}}}
+      try {
+        const result = await rpc(frame.method, frame.params)
+        if (frame.method === 'host.openWorktree') {
+          await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(result.path), true)
+        }
+        reply = {result}
+      } catch(e){reply = {error:{code:-32000,message:e.message}}}
       await web.postMessage({jsonrpc:'2.0',id:frame.id,...reply})
     })
     parent.onDidDispose(() => {clients.delete(web); subscription.dispose()})

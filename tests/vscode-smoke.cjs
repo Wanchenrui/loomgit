@@ -53,7 +53,8 @@ async function run() {
     `""%LOOMGIT_TEST_CLI%" --user-data-dir "%LOOMGIT_TEST_PROFILE%" --extensions-dir "%LOOMGIT_TEST_EXTENSIONS%" ${switches}"`
   ],{env,cwd:scratch,encoding:'utf8',windowsHide:true,windowsVerbatimArguments:true,timeout:180000})
   call('--install-extension "%LOOMGIT_TEST_VSIX%" --force')
-  assert.match(call('--list-extensions --show-versions'),/loomgit\.vscode@0\.5\.0/i)
+  const expected = 'loomgit.vscode@' + require('../extensions/vscode/package.json').version
+  assert.ok(call('--list-extensions --show-versions').toLowerCase().split(/\r?\n/).includes(expected), 'VSIX version ' + expected)
   const hostEnv = {...process.env,LOOMGIT_STATE_DIR:path.join(scratch,'loomgit-state')}
   // The fixture simulates an independently launched IDE, without the runner's per-process Git overrides.
   for (const key of Object.keys(hostEnv)) {
@@ -65,7 +66,7 @@ async function run() {
   ],timeout:120000})
   let page, work
   try {
-    page = await app.firstWindow()
+    page = await app.firstWindow({timeout:120000})
     page.setDefaultTimeout(120000)
     page.on('pageerror', e=>console.error('Renderer:',e.message))
     page.on('requestfailed', r=>{if (r.url().includes('vscode-resource') || r.url().includes('/assets/')) console.error('Webview request:',r.url().split('/').at(-1),r.failure()?.errorText)})
@@ -87,6 +88,47 @@ async function run() {
     },'Alt+G to show repository via bundled daemon')
     const root = work.locator('.loomgit')
     assert.equal((await root.locator('.lg-repo-label').getAttribute('title')).toLowerCase(),repo.toLowerCase())
+    fs.appendFileSync(path.join(repo,'.git','info','exclude'),'\nDebug/\n')
+    const cache = path.join(repo,'Debug','main.o')
+    fs.mkdirSync(path.dirname(cache))
+    fs.writeFileSync(cache,Buffer.from([0xff,0,1,2]))
+    const original = fs.statSync(cache,{bigint:true}).mtimeNs
+    const newPath = path.join(scratch,'worktree-ui')
+    await work.locator('[data-section=shelves]').click()
+    await work.getByPlaceholder('分身目录的绝对路径').fill(newPath)
+    await work.getByLabel('创建后在新窗口打开').check()
+    const started=Date.now()
+    await work.getByRole('button',{name:'创建工作树',exact:true}).click()
+    const next=await timed(async()=> {
+      const warning=await work.locator('.lg-alert, .lg-assets [role=alert]').first().textContent({timeout:80}).catch(()=>null)
+      if(warning)throw Error(warning)
+      return app.windows().find(w=>w!==page)
+    },'worktree window')
+    const nativeWindowMs=Date.now()-started
+    next.setDefaultTimeout(120000)
+    console.log('Worktree window created in',nativeWindowMs,'ms')
+    await next.locator('.monaco-workbench').waitFor()
+    await timed(()=>fs.readdirSync(path.join(data,'logs'),{recursive:true}).filter(f=>path.basename(f)==='exthost.log' &&
+      fs.readFileSync(path.join(data,'logs',f),'utf8').includes('ExtensionService#_doActivateExtension loomgit.vscode')).length>=2,
+      'new window extension activation')
+    await next.bringToFront()
+    await next.keyboard.press('Alt+g')
+    await timed(async()=> {
+      for(const frame of next.frames()) {
+        const label=await frame.locator('.lg-repo-label').getAttribute('title',{timeout:200}).catch(()=>null)
+        if(label && label.toLowerCase()===newPath.toLowerCase())return true
+      }
+    },'verified repository in new VS Code window')
+    const openWorktreeMs=Date.now()-started
+    assert.equal(fs.statSync(cache,{bigint:true}).mtimeNs,original)
+    assert.deepEqual(fs.readFileSync(cache),Buffer.from([0xff,0,1,2]))
+    assert.equal(execFileSync('git',['-C',newPath,'rev-parse','HEAD'],{encoding:'utf8',windowsHide:true}),git('rev-parse','HEAD'))
+    await next.close()
+    await page.bringToFront()
+    if(process.argv.includes('--worktrees-only')) {
+      console.log(JSON.stringify({mode,installed:true,nativeWindowMs,openWorktreeMs,cachePreserved:true}));return
+    }
+    await work.locator('[data-section=changes]').click()
     const line = root.locator('.lg-code-line.add').filter({hasText:'selected line'})
     await root.locator('.lg-selection-tools button:not(:disabled)').first().waitFor()
     await line.click()
@@ -118,18 +160,43 @@ async function run() {
     if (await header.getAttribute('aria-expanded') === 'false') await header.click()
     await timed(async () => {
       for (const frame of page.frames()) {
-        if (frame !== work && await frame.locator('.lg-repo-label').getAttribute('title',{timeout:300}).then(p=>p?.toLowerCase() === repo.toLowerCase()).catch(()=>false)) return true
+        if (frame !== work && await frame.locator('.lg-repo-label').getAttribute('title',{timeout:300}).then(p=>p?.toLowerCase() === repo.toLowerCase()).catch(()=>false)) return frame
       }
     }, 'docked SCM workbench')
-    console.log(JSON.stringify({mode,installed:true,scmView:true,shortcut:'Alt+G',handshake:true,staged:1,multilineCommit:true,externalRefresh:true,focusRestored:selection,version:call('--version').split(/\s+/)[0]}))
+    console.log(JSON.stringify({mode,installed:true,scmView:true,nativeWindowMs,openWorktreeMs,cachePreserved:true,shortcut:'Alt+G',handshake:true,staged:1,multilineCommit:true,externalRefresh:true,focusRestored:selection,version:call('--version').split(/\s+/)[0]}))
   } catch(e) {
+    console.error('VS Code acceptance failed:',e)
     for (const f of page?.frames() || []) {
       console.error('Frame:',f.url().split('?')[0], await f.locator('body').innerText({timeout:1200}).then(s=>s.slice(-1100)).catch(()=>''))
     }
     console.error('Fixture:',scratch,'UI:',await page?.locator('body').innerText().then(s=>s.slice(-2400)).catch(()=>''),'workbench:', await work?.locator('body').innerText().then(s=>s.slice(-1500)).catch(()=>''))
     throw e
   } finally {
-    await app.close()
+    const proc=app.process()
+    if(proc.exitCode===null && proc.signalCode===null) {
+      // Closing the second window can race the CDP close event on Windows.
+      const exited=new Promise(resolve=>proc.once('exit',resolve))
+      await Promise.race([
+        app.evaluate(({app})=>{setImmediate(()=>app.quit())}).catch(()=>{}),
+        exited,delay(3000,null,{ref:false})
+      ])
+      await Promise.race([exited,delay(15000,null,{ref:false})])
+      if(proc.exitCode===null && proc.signalCode===null) {
+        proc.kill()
+        await Promise.race([exited,delay(3000,null,{ref:false})])
+      }
+    }
   }
 }
-run().then(()=>fs.rmSync(scratch,{recursive:true,force:true,maxRetries:12,retryDelay:200})).catch(e=>{console.error(e);process.exitCode=1})
+run().then(async()=> {
+  // Electron utility processes can close their log handles after the main process exits.
+  const removed=fs.promises.rm(scratch,{recursive:true,force:true,maxRetries:2,retryDelay:250})
+    .then(()=>true,error=>{
+      if(!['EBUSY','EPERM','ENOTEMPTY'].includes(error.code))throw error
+      return false
+    })
+  if(!await Promise.race([removed,delay(10000,false,{ref:false})])) {
+    console.warn('VS Code test profile still in use:',scratch)
+  }
+  process.exit(0)
+}).catch(e=>{console.error(e);process.exit(1)})

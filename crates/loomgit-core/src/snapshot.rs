@@ -1,5 +1,5 @@
 use crate::repository::{redact, Repository, Result};
-use gix::{remote::Direction, traverse::commit::topo};
+use gix::remote::Direction;
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, HashMap},
@@ -20,20 +20,38 @@ impl Repository {
         ])?;
         let mut state = parse_status(&raw)?;
         state["operationInProgress"] = json!(operation(&self.git_dir));
+        state["bisectActive"] = json!(self.git_dir.join("BISECT_START").is_file());
+        self.history.observe_files(
+            state["files"]
+                .as_array()
+                .is_some_and(|files| !files.is_empty()),
+        );
         Ok(state)
     }
 
     pub fn snapshot(&self) -> Result<Value> {
-        // Refresh refs and replacement objects for every workbench snapshot.
-        let native = self.native(true)?;
-        let (state, stashes, trees) = thread::scope(|scope| {
-            // The preview and transaction preflight must agree with stash and the host's clean filters.
+        let history_epoch = self.history.epoch();
+        let (native, state, stashes, trees) = thread::scope(|scope| -> Result<_> {
+            // Start Git's filter-aware status while gix refreshes refs and replacement objects.
             let status = scope.spawn(|| self.state());
-            let stashes = scope.spawn(|| self.stashes());
+            let native = self.native(true)?;
+            let stash_reader = native.clone();
+            let stashes = scope.spawn(move || self.stashes_with_native(&stash_reader));
             let trees = self.worktrees(&native);
-            (status.join().unwrap(), stashes.join().unwrap(), trees)
-        });
+            Ok((
+                native,
+                status.join().unwrap(),
+                stashes.join().unwrap(),
+                trees,
+            ))
+        })?;
         let mut state = state?;
+        let stamp = crate::history::RefStamp::read(self);
+        let mut sources = crate::history::Sources::new(
+            state["head"]
+                .as_str()
+                .and_then(|id| gix::hash::ObjectId::from_hex(id.as_bytes()).ok()),
+        );
         let refs = native.references().map_err(|e| e.to_string())?;
         let head = state["head"].as_str().unwrap_or_default();
         let mut tips = Vec::new();
@@ -64,11 +82,16 @@ impl Repository {
                 }
                 continue;
             }
-            let id = entry.peel_to_id().map_err(|e| e.to_string())?.detach();
+            let id = if kind == "tags" {
+                entry.peel_to_id().map_err(|e| e.to_string())?.detach()
+            } else {
+                entry.id().detach()
+            };
             // Tags may lawfully reference trees and blobs, which have no commit ancestry.
             if kind == "tags" && native.find_commit(id).is_err() {
                 continue;
             }
+            sources.add(kind, name, id);
             let hash = id.to_string();
             labels
                 .entry(hash.clone())
@@ -90,6 +113,7 @@ impl Repository {
                     entry.remote_ref_name(Direction::Fetch),
                     entry.remote_tracking_ref_name(Direction::Fetch),
                 ) {
+                    sources.tracked.insert(tracking.shorten().to_string());
                     let target = native
                         .try_find_reference(tracking.as_ref())
                         .map_err(|e| e.to_string())?
@@ -110,43 +134,11 @@ impl Repository {
                 json!({"name":state["currentBranch"],"hash":"","current":true,"remote":false}),
             );
         }
-        let mut commits = Vec::new();
-        if !tips.is_empty() {
-            let graph = native
-                .commit_graph_if_enabled()
-                .map_err(|e| e.to_string())?;
-            let walk = topo::Builder::new(&native.objects)
-                .with_tips(tips)
-                .with_commit_graph(graph)
-                .sorting(topo::Sorting::TopoOrder)
-                .build()
-                .map_err(|e| e.to_string())?;
-            for item in walk.take(60) {
-                let commit = native
-                    .find_commit(item.map_err(|e| e.to_string())?.id)
-                    .map_err(|e| e.to_string())?;
-                let hash = commit.id.to_string();
-                let author = commit.author().map_err(|e| e.to_string())?;
-                let when = author.time().map_err(|e| e.to_string())?;
-                let date = chrono::DateTime::from_timestamp(when.seconds, 0)
-                    .and_then(|date| {
-                        chrono::FixedOffset::east_opt(when.offset)
-                            .map(|offset| date.with_timezone(&offset))
-                    })
-                    .map(|date| date.to_rfc3339())
-                    .unwrap_or_default();
-                let message = commit
-                    .message()
-                    .map_err(|e| e.to_string())?
-                    .summary()
-                    .to_string();
-                let parents: Vec<_> = commit.parent_ids().map(|id| id.to_string()).collect();
-                commits.push(json!({"hash":hash, "shortHash":commit.short_id().map_err(|e| e.to_string())?.to_string(),
-                    "author":author.name.to_string(), "date":date, "message":message, "parents":parents,
-                    "refs":labels.get(&hash).cloned().unwrap_or_default()}));
-            }
-        }
-        layout(&mut commits);
+        sources.graph = native
+            .commit_graph_if_enabled()
+            .map_err(|e| e.to_string())?
+            .map(std::sync::Arc::new);
+        let commits = crate::history::preview(&native, tips, labels, sources.graph.clone())?;
         let mut remotes = Vec::new();
         for name in native.remote_names() {
             let remote = native
@@ -208,12 +200,27 @@ impl Repository {
         state["stashes"] = stashes?;
         state["worktrees"] = trees?;
         state["isDemo"] = json!(false);
+        sources.set_defaults(&default_refs);
+        sources.set_stashes(&state["stashes"]);
+        state["historyVersion"] = json!(self.history.remember(
+            self,
+            stamp,
+            sources,
+            &native,
+            history_epoch,
+            state["files"]
+                .as_array()
+                .is_some_and(|files| !files.is_empty())
+        ));
         Ok(state)
     }
 
     pub(crate) fn stashes(&self) -> Result<Value> {
-        if self
-            .native(false)?
+        self.stashes_with_native(&self.native(false)?)
+    }
+
+    pub(crate) fn stashes_with_native(&self, native: &gix::Repository) -> Result<Value> {
+        if native
             .try_find_reference("refs/stash")
             .map_err(|e| e.to_string())?
             .is_none()
@@ -228,7 +235,7 @@ impl Repository {
             .collect::<Vec<_>>()))
     }
 
-    fn worktrees(&self, native: &gix::Repository) -> Result<Value> {
+    pub(crate) fn worktrees(&self, native: &gix::Repository) -> Result<Value> {
         if self.git_dir == self.common_dir
             && !self
                 .common_dir
@@ -259,6 +266,12 @@ impl Repository {
                     }
                     if let Some(v) = field.strip_prefix("HEAD ") {
                         tree["head"] = json!(v);
+                    }
+                    if field == "locked" || field.starts_with("locked ") {
+                        tree["locked"] = json!(true);
+                    }
+                    if field == "prunable" || field.starts_with("prunable ") {
+                        tree["prunable"] = json!(true);
                     }
                     if let Some(v) = field.strip_prefix("branch refs/heads/") {
                         tree["branch"] = json!(v);
@@ -292,48 +305,6 @@ impl Repository {
             .chunks_exact(4)
             .map(|s| json!({"hash":s[0],"shortHash":s[1],"summary":redact(s[2]),"selector":s[3]}))
             .collect::<Vec<_>>()))
-    }
-}
-
-fn layout(commits: &mut [Value]) {
-    const COLORS: [&str; 6] = [
-        "#AAF7B3", "#C6A1CE", "#8AB2D1", "#FFC09A", "#8AC1A0", "#EFEDBD",
-    ];
-    let mut lanes: Vec<String> = Vec::new();
-    let visible: std::collections::HashSet<String> = commits
-        .iter()
-        .map(|c| c["hash"].as_str().unwrap().into())
-        .collect();
-    for commit in commits {
-        let hash = commit["hash"].as_str().unwrap();
-        let lane = lanes
-            .iter()
-            .position(|p| p == hash)
-            .or_else(|| lanes.iter().position(String::is_empty))
-            .unwrap_or(lanes.len());
-        if lane == lanes.len() {
-            lanes.push(String::new());
-        } else {
-            lanes[lane].clear();
-        }
-        commit["lane"] = json!(lane);
-        commit["color"] = json!(COLORS[lane % COLORS.len()]);
-        for parent in commit["parents"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter_map(Value::as_str)
-        {
-            if visible.contains(parent) && !lanes.iter().any(|p| p == parent) {
-                if lanes[lane].is_empty() {
-                    lanes[lane] = parent.into();
-                } else if let Some(slot) = lanes.iter_mut().find(|s| s.is_empty()) {
-                    *slot = parent.into();
-                } else {
-                    lanes.push(parent.into());
-                }
-            }
-        }
     }
 }
 
@@ -379,6 +350,12 @@ fn parse_status(raw: &str) -> Result<Value> {
                 file["originalPath"] = json!(entries.next().ok_or("重命名缺少原路径。")?);
             }
             let sub = fields[2].as_bytes();
+            if sub.len() == 4 && sub[0] == b'S' && kind != b'u' {
+                file["submodule"] = json!(true);
+                file["headPointer"] = json!(fields[6]);
+                file["indexPointer"] = json!(fields[7]);
+                file["pointerChanged"] = json!(sub[1] == b'C');
+            }
             if sub.len() == 4 && sub[0] == b'S' && (sub[2] == b'M' || sub[3] == b'U') {
                 file["dirtySubmodule"] = json!(true);
             }

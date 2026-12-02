@@ -1,0 +1,14 @@
+.lg-smartlog { margin-block: 4px 16px; }
+.lg-history-search { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-block: 8px; }
+.lg-history-search > label { display: inline-flex; gap: 4px; align-items: center; }
+.lg-history-search > input { flex: 1 1 14ch; }
+.lg-history-search details { flex: 1 0 100%; }
+.lg-history-filters { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(155px,100%),1fr)); align-items: end; gap: 8px; padding-bottom: 8px; }
+.lg-history-filters label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+.lg-history-files { max-height: 8em; overflow: auto; }
+.lg-graph-scroll { position: relative; overflow: auto; contain: strict; height: clamp(190px,45vh,560px); border-block: 1px solid var(--line); }
+.lg-graph-scroll canvas { position: absolute; z-index: 1; left: 0; pointer-events: none; }
+.lg-history > .lg-graph-row { position: absolute; left: 0; overflow: hidden; }
+.lg-history .lg-graph-row span { flex: 1; }
+.lg-history .lg-graph-row small { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 38%; }
+.lg-history .lg-graph-row code { flex: none; }

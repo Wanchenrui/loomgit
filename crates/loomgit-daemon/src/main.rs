@@ -41,6 +41,9 @@ fn read_frames(mut router: Router) -> io::Result<()> {
 }
 
 fn main() -> io::Result<()> {
+    if let Some(result) = loomgit_core::rebase::editor_entry() {
+        return result;
+    }
     if let Some(result) = askpass::entry() {
         return result;
     }
@@ -56,8 +59,15 @@ fn main() -> io::Result<()> {
             println!("loomgit-daemon {}", env!("CARGO_PKG_VERSION"));
             return Ok(());
         }
+        [mode] if mode == "--licenses" => {
+            print!(
+                "{}",
+                include_str!("../../loomgit-patch/Tree-sitter-LICENSE.txt")
+            );
+            return Ok(());
+        }
         [mode] if mode == "--help" || mode == "-h" => {
-            println!("loomgit-daemon [--stdio | --websocket 127.0.0.1:0 [--origin http://127.0.0.1:PORT] | --askpass PROMPT]");
+            println!("loomgit-daemon [--stdio | --websocket 127.0.0.1:0 [--origin http://127.0.0.1:PORT] | --askpass PROMPT | --version | --licenses]");
             return Ok(());
         }
         _ => return Err(io::Error::new(io::ErrorKind::InvalidInput, "未知启动选项")),

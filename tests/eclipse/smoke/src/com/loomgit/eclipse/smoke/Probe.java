@@ -230,6 +230,24 @@ public final class Probe implements IStartup {
             until("external C file appeared in CDT model", () -> external.exists() && Boolean.TRUE.equals(translationUnit.invoke(null, external)));
         }
         if (egit) until("LoomGit bridge dispatched IndexChangedEvent to JGit", () -> bridgeEvents.get() > 0);
+        Path linked = result.resolveSibling("linked-worktree").toAbsolutePath();
+        String location = linked.toString().replace('\\','/').replace("'","\\'");
+        js("document.querySelector('[data-section=shelves]').click(); return true");
+        until("worktree creation form", () -> js("return !!document.querySelector('.lg-assets input[name=revision]:enabled')"));
+        until("create linked worktree", () -> js("const input=document.querySelector('.lg-assets input[name=path]:enabled');if(!input)return false;input.value='"+location+"';input.form.requestSubmit();return true"));
+        until("host.openWorktree opened a native window for the linked checkout", () -> ui(() -> {
+            for (IWorkbenchWindow opened : PlatformUI.getWorkbench().getWorkbenchWindows()) {
+                if (opened == window || opened.getActivePage() == null || opened.getActivePage().getInput() == null) continue;
+                Path input = opened.getActivePage().getInput().getAdapter(Path.class);
+                if (input != null && Files.isSameFile(input,linked) && Files.isRegularFile(linked.resolve(".git"))) {
+                    opened.close();
+                    window.getShell().forceActive();
+                    browser.getShell().forceActive();
+                    return true;
+                }
+            }
+            return false;
+        }));
         Shell overlay = ui(() -> browser.getShell());
         js("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true");
         until("Escape returned editor focus and caret", () -> ui(() -> {

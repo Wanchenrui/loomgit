@@ -46,6 +46,11 @@ const client: WorkbenchClient = {
       const snapshot = response as {path:string; files:{path:string}[]}
       host('host.status', {repoPath:snapshot.path, paths:snapshot.files.map(f=>f.path)})
     }
+    if (!vscode && method === 'host.openWorktree') {
+      const opened = await fetch('/host/event', {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer ' + config.get('token')},
+        body:JSON.stringify({method,params:response})})
+      if (!opened.ok) throw new Error('宿主无法打开这个工作树。')
+    }
     return response as T
   }
 }

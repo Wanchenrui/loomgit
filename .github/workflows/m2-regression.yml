@@ -1,8 +1,8 @@
-name: M2 regression
+name: LoomGit regression
 on:
   pull_request:
   push:
-    branches: [main, release/m2]
+    branches: [main, release/m2, release/m3]
   workflow_dispatch:
 
 permissions:
@@ -29,12 +29,20 @@ jobs:
         id: daemon
         if: ${{ !cancelled() }}
         run: cargo build --release --locked -p loomgit-daemon
-      - name: Replay M1 and M2 via stdio
+      - name: Replay M1, M2 and M3 via stdio
         if: ${{ !cancelled() && steps.daemon.outcome == 'success' }}
         shell: pwsh
         run: |
           $env:LOOMGIT_DAEMON = (Resolve-Path (Join-Path 'target/release' $(if ($IsWindows) { 'loomgit-daemon.exe' } else { 'loomgit-daemon' }))).Path
+          if ((Get-Item $env:LOOMGIT_DAEMON).Length -ge 8000000) { throw 'Daemon exceeds 8 MB' }
           node tests/run-native.cjs
+          exit $LASTEXITCODE
+      - name: Verify 100,055-commit history and Smartlog
+        if: ${{ !cancelled() && steps.daemon.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $env:LOOMGIT_DAEMON = (Resolve-Path (Join-Path 'target/release' $(if ($IsWindows) { 'loomgit-daemon.exe' } else { 'loomgit-daemon' }))).Path
+          node tests/history-m3.cjs
           exit $LASTEXITCODE
       - name: Run original Electron regression tests
         if: ${{ !cancelled() }}

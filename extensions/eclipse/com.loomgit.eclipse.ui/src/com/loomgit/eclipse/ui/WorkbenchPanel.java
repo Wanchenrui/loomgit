@@ -31,8 +31,14 @@ final class WorkbenchPanel {
         } else show(pane, path, escape);
         return pane;
     }
+    private static final class WorktreeInput implements IAdaptable {
+        final Path path;
+        WorktreeInput(Path path) { this.path = path; }
+        @Override public <T> T getAdapter(Class<T> type) { return type.isInstance(path) ? type.cast(path) : null; }
+    }
     private static Path selectedRepository(IWorkbenchWindow window) {
         IWorkbenchPage page = window.getActivePage();
+        if (page.getInput() instanceof WorktreeInput) return ((WorktreeInput)page.getInput()).path;
         Object selected = page.getSelection() instanceof IStructuredSelection ? ((IStructuredSelection)page.getSelection()).getFirstElement() : null;
         IResource file = selected instanceof IAdaptable ? ((IAdaptable)selected).getAdapter(IResource.class) : null;
         if (file == null && page.getActiveEditor() != null) file = page.getActiveEditor().getEditorInput().getAdapter(IResource.class);
@@ -69,6 +75,14 @@ final class WorkbenchPanel {
                 return new WebSession(frame -> {
                     String method = frame.get("method").getAsString();
                     if (method.equals("host.escape")) display.asyncExec(() -> { if (!pane.isDisposed()) escape.run(); });
+                    else if (method.equals("host.openWorktree")) {
+                        Path target = Path.of(frame.getAsJsonObject("params").get("path").getAsString());
+                        display.syncExec(() -> {
+                            try {
+                                PlatformUI.getWorkbench().openWorkbenchWindow("com.loomgit.eclipse.perspective", new WorktreeInput(target));
+                            } catch (WorkbenchException err) { throw new IllegalStateException(err); }
+                        });
+                    }
                     else if (method.equals("repository.changed")) CorePlugin.get().refresh(repo);
                     else if (method.equals("host.status")) {
                         Set<Path> paths = new HashSet<>();

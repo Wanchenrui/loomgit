@@ -113,18 +113,19 @@ impl Repository {
 
     pub fn trash_list(&self) -> Result<Value> {
         self.with_write(|| {
-            Ok(Value::Array(
-                self.trash_entries()?
-                    .into_iter()
-                    .map(|(meta, _)| meta)
-                    .collect(),
-            ))
+            let mut records = self.stash_trash()?;
+            records.extend(self.trash_entries()?.into_iter().map(|(meta, _)| meta));
+            records.sort_by(|a, b| b["createdAt"].as_str().cmp(&a["createdAt"].as_str()));
+            Ok(Value::Array(records))
         })
     }
 
     pub fn trash_restore(&self, req: &Value) -> Result<Value> {
         let id = req["trashId"].as_str().ok_or("请选择回收站记录。")?;
         self.with_write(|| {
+            if id.starts_with("stash/") {
+                return self.restore_stash(id);
+            }
             let (rec, oid) = self
                 .trash_entries()?
                 .into_iter()

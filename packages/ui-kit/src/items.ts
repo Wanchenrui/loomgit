@@ -15,6 +15,7 @@ type Target =
   | { kind: 'commit'; commit: Commit }
   | { kind: 'stash'; stash: Stash }
   | { kind: 'tree'; tree: Worktree }
+  | { kind: 'asset'; asset: 'tag' | 'submodule' | 'lfs' }
   | { kind: 'record'; record: Recovery }
   | { kind: 'trash'; entry: TrashEntry }
   | { kind: 'reflog'; entry: ReflogEntry }
@@ -46,6 +47,7 @@ export function sectionRows(repo: Snapshot, records: Recovery[], reflog: ReflogE
     shelves: [
       ...repo.stashes.map((stash): Row => ({key: stash.selector, label: stash.message, detail: stash.selector, group: '搁置', target: {kind: 'stash', stash}})),
       ...repo.worktrees.map((tree): Row => ({key: tree.path, label: tree.branch?.replace(/^refs\/heads\//, '') || '分离的 HEAD', detail: tree.path, group: '工作树', target: {kind: 'tree', tree}})),
+      ...([['submodule','子模块'],['tag','标签'],['lfs','LFS 文件与锁']] as const).map(([asset,label]): Row => ({key:asset,label,group:'仓库资产',target:{kind:'asset',asset}})),
     ],
     recovery: [
       ...trash.map((entry):Row=>({key:'trash:'+entry.id,label:entry.path,detail:entry.createdAt,group:'防误删回收站',target:{kind:'trash',entry}})),

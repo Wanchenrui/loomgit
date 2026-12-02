@@ -1,0 +1,11 @@
+.lg-merge { display: grid; gap: .7rem; min-width: 0; }
+.lg-merge .lg-canvas-title { margin-bottom: 0; }
+.lg-merge-bar, .lg-merge-grid header { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.lg-merge-bar > strong, .lg-merge-grid header > strong { margin-right: auto; }
+.lg-merge-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .6rem; }
+.lg-merge-grid > section { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--lg-border, #64748b55); border-radius: .4rem; overflow: hidden; }
+.lg-merge-grid header { padding: .35rem .6rem; }
+.lg-merge-grid pre, .lg-merge-grid textarea { box-sizing: border-box; margin: 0; padding: .7rem; min-height: 11rem; max-height: 26vh; flex: 1; width: 100%; overflow: auto; white-space: pre; tab-size: 4; font: 12px/1.5 ui-monospace, monospace; background: transparent; color: inherit; border: 0; }
+.lg-merge-grid textarea { resize: vertical; }
+.lg-merge-blocks { display: grid; gap: .4rem; }
+@media (max-width: 650px) { .lg-merge-grid { grid-template-columns: minmax(0,1fr); } }

@@ -2,8 +2,11 @@ import { FileDiff, GitBranch, GitCommitHorizontal, History, Layers2 } from 'luci
 import { canRestore, recoveryLabel, type Row } from './items'
 import { DiffPane } from './DiffPane'
 import { Graph } from './Graph'
+import { Assets, Bisect } from './Assets'
+import { MergeStudio } from './MergeStudio'
+import { RebaseBoard } from './RebaseBoard'
 import { CommitDiff } from './CommitDiff'
-import type { Basket, WriteAction, Section, Snapshot, WorkbenchClient } from './types'
+import type { Basket, Commit, WriteAction, Section, Snapshot, WorkbenchClient } from './types'
 
 const empty: Record<Section, [string, string]> = {
   changes: ['工作区干净', '修改文件后刷新，即可逐个查看差异。'],
@@ -13,13 +16,20 @@ const empty: Record<Section, [string, string]> = {
   recovery: ['尚无操作快照', '执行操作组合后，在这里检查保护引用与恢复记录。'],
 }
 export function Canvas({repo, row, section, client, busy, write, baskets, onStage, onCommit, onRestore}: {
-  repo: Snapshot; write:WriteAction; baskets:Basket[]; row?: Row; section: Section; client: WorkbenchClient; busy: boolean; onStage: () => void; onCommit: (hash: string) => void; onRestore: () => void
+  repo: Snapshot; write:WriteAction; baskets:Basket[]; row?: Row; section: Section; client: WorkbenchClient; busy: boolean; onStage: () => void; onCommit: (commit: Commit) => void; onRestore: () => void
 }) {
+  if (section==='changes' && (repo.hasConflicts || repo.operationInProgress)) {
+    const file = row && 'file' in row.target ? row.target.file : undefined
+    const path = file && /^(DD|AU|UD|UA|DU|AA|UU)$/.test(file.index+file.workingDir) ? file.path : undefined
+    return <MergeStudio repo={repo} client={client} busy={busy} write={write} path={path}/>
+  }
+  if (section==='shelves') return <Assets repo={repo} client={client} write={write} busy={busy} row={row}/>
   if (!row) return <div className="lg-empty"><Layers2/><h2>{empty[section][0]}</h2><p>{empty[section][1]}</p></div>
   const t = row.target
   if (t.kind === 'worktree' || t.kind === 'staged') return <>
     <header className="lg-canvas-title"><div><div className="lg-context"><FileDiff/>{row.group} / 文件差异</div><h2>{t.file.path}</h2>{t.file.originalPath && <small>原路径 {t.file.originalPath}</small>}</div>
       <button className="lg-primary" disabled={busy} onClick={onStage}>{t.kind === 'staged' ? '取消暂存' : '暂存文件'}<kbd>Space</kbd></button></header>
+    {t.file.pointerChanged && <p className="lg-warning">子模块指针已偏移。请在“搁置与工作树 → 子模块”中核对父仓索引和检出提交。</p>}
     <div className="lg-file-tools"><select aria-label="将文件移入篮子" disabled={busy} value="" onChange={e=>{if(e.target.value)void write('changelist.assign',{path:t.file.path,basketId:e.target.value},'移动文件')}}><option value="">将文件移入篮子</option>{baskets.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
       {t.kind==='worktree' && <button disabled={busy} onClick={()=>void write('repository.applyPatch',{path:t.file.path,scope:'discard'},'丢弃到回收站')}>丢弃文件</button>}</div>
     <DiffPane write={write} baskets={baskets} busy={busy} client={client} repo={repo} request={{kind: t.kind, path: t.file.path}} name={t.file.path}/>
@@ -31,13 +41,12 @@ export function Canvas({repo, row, section, client, busy, write, baskets, onStag
       <h2>{row.label}</h2>{hash && <code>{hash}</code>}</div></header>
       {commit && <dl className="lg-details"><dt>作者</dt><dd>{commit.author}</dd><dt>时间</dt><dd>{commit.date}</dd>
         <dt>父提交</dt><dd>{commit.parents.map((p) => p.slice(0, 8)).join(' · ') || '根提交'}</dd></dl>}
-      <details open={t.kind === 'branch'}><summary>提交关系图</summary><Graph commits={repo.commits} selected={hash} onSelect={onCommit}/></details>
+      <Graph repo={repo} client={client} selected={hash} onSelect={onCommit}/>
+      <Bisect repo={repo} client={client} busy={busy} write={write}/>
+      <RebaseBoard repo={repo} client={client} busy={busy} write={write} selected={hash}/>
       {t.kind === 'commit' && <CommitDiff client={client} repo={repo} commit={t.commit}/>}
     </>
   }
-  if (t.kind === 'stash') return <><header className="lg-canvas-title"><div><div className="lg-context"><History/>{t.stash.selector}</div>
-    <h2>{t.stash.message}</h2><code>{t.stash.hash}</code></div></header>
-    <DiffPane client={client} repo={repo} request={{kind: 'stash', hash: t.stash.hash}} name={t.stash.selector}/></>
   if (t.kind==='trash') return <><h2>{t.entry.path}</h2><p>{t.entry.encoding} · {t.entry.createdAt}</p><button disabled={busy} onClick={()=>void write('trash.restore',{trashId:t.entry.id},'恢复原文件')}>恢复原文件</button></>
   if (t.kind === 'record') return <><header className="lg-canvas-title"><div><div className="lg-context"><History/>{recoveryLabel(t.record.status)}</div>
     <h2>{t.record.title}</h2><small>{t.record.createdAt}</small></div>
@@ -49,5 +58,4 @@ export function Canvas({repo, row, section, client, busy, write, baskets, onStag
     <h2>{t.entry.summary}</h2><code>{t.entry.hash}</code></div></header>
     <DiffPane client={client} repo={repo} request={{kind: 'commit', hash: t.entry.hash}} name={t.entry.shortHash}/></>
   if (t.kind === 'remote') return <><h2>{row.label}</h2><dl className="lg-details"><dt>远端地址</dt><dd><code>{t.url}</code></dd></dl></>
-  if (t.kind === 'tree') return <><h2>{row.label}</h2><dl className="lg-details"><dt>工作树路径</dt><dd><code>{t.tree.path}</code></dd><dt>HEAD</dt><dd><code>{t.tree.head}</code></dd></dl></>
 }

@@ -1,3 +1,4 @@
+pub use loomgit_core::rebase::editor_entry;
 pub mod askpass;
 mod recent;
 pub(crate) mod secure;
@@ -41,6 +42,49 @@ const METHODS: &[&str] = &[
     "changelist.stash",
     "trash.list",
     "trash.restore",
+    "merge.inspect",
+    "merge.magicWand",
+    "merge.resolve",
+    "sequencer.continue",
+    "sequencer.skip",
+    "sequencer.abort",
+    "history.query",
+    "rebase.preview",
+    "rebase.execute",
+    "rebase.absorb",
+    "commit.extractPatch",
+    "worktree.list",
+    "worktree.add",
+    "worktree.remove",
+    "worktree.lock",
+    "worktree.unlock",
+    "worktree.prune",
+    "submodule.list",
+    "submodule.init",
+    "submodule.update",
+    "submodule.sync",
+    "submodule.commitLink",
+    "stash.list",
+    "stash.preview",
+    "stash.apply",
+    "stash.pop",
+    "stash.drop",
+    "stash.branch",
+    "stash.checkoutPaths",
+    "tag.list",
+    "tag.create",
+    "tag.delete",
+    "lfs.status",
+    "lfs.locks",
+    "lfs.pull",
+    "lfs.lock",
+    "lfs.unlock",
+    "bisect.status",
+    "bisect.start",
+    "bisect.mark",
+    "bisect.run",
+    "bisect.reset",
+    "host.openWorktree",
     "repository.reflog",
     "plan.execute",
     "recovery.list",
@@ -49,6 +93,9 @@ const METHODS: &[&str] = &[
 
 pub fn mutates(frame: &Value) -> bool {
     fn write_request(entry: &Value) -> bool {
+        if entry["method"] == "commit.extractPatch" {
+            return entry["params"]["preview"] != true;
+        }
         matches!(
             entry["method"].as_str(),
             Some(
@@ -60,6 +107,35 @@ pub fn mutates(frame: &Value) -> bool {
                     | "changelist.stage"
                     | "changelist.stash"
                     | "trash.restore"
+                    | "merge.resolve"
+                    | "sequencer.continue"
+                    | "sequencer.skip"
+                    | "sequencer.abort"
+                    | "rebase.execute"
+                    | "rebase.absorb"
+                    | "worktree.add"
+                    | "worktree.remove"
+                    | "worktree.lock"
+                    | "worktree.unlock"
+                    | "worktree.prune"
+                    | "submodule.init"
+                    | "submodule.update"
+                    | "submodule.sync"
+                    | "submodule.commitLink"
+                    | "stash.apply"
+                    | "stash.pop"
+                    | "stash.drop"
+                    | "stash.branch"
+                    | "stash.checkoutPaths"
+                    | "tag.create"
+                    | "tag.delete"
+                    | "lfs.pull"
+                    | "lfs.lock"
+                    | "lfs.unlock"
+                    | "bisect.start"
+                    | "bisect.mark"
+                    | "bisect.run"
+                    | "bisect.reset"
                     | "plan.execute"
                     | "recovery.rollback"
             )
@@ -193,6 +269,25 @@ impl Service {
             "trash.restore" => repo.trash_restore(params),
             method if method.starts_with("changelist.") => {
                 repo.changelist(&method["changelist.".len()..], params)
+            }
+            "history.query" => repo.history_query(params),
+            "merge.inspect" => repo.merge_inspect(params),
+            "merge.magicWand" => repo.merge_magic_wand(params),
+            "merge.resolve" => repo.merge_resolve(params),
+            method if method.starts_with("sequencer.") => {
+                repo.sequencer(&method["sequencer.".len()..], params)
+            }
+            method if method.starts_with("rebase.") || method == "commit.extractPatch" => {
+                repo.rebase(method, params)
+            }
+            "host.openWorktree" => Ok(json!({"path":repo.linked_worktree(string("path")?)?})),
+            method
+                if matches!(
+                    method.split('.').next(),
+                    Some("worktree" | "submodule" | "stash" | "tag" | "lfs" | "bisect")
+                ) =>
+            {
+                repo.asset(method, params)
             }
             "repository.reflog" => repo.read_reflog(),
             "plan.execute" => {

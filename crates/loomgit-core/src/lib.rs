@@ -1,13 +1,24 @@
+mod assets;
+mod bisect;
 pub mod changelist;
 pub mod diagnostics;
 mod diff;
+mod history;
+pub mod ignore;
+mod lfs;
+mod merge;
 mod patch;
 pub mod plan;
+pub mod rebase;
 pub mod recovery;
 pub mod remote;
 mod repository;
 mod snapshot;
+mod stash;
+mod submodule;
+mod tag;
 pub mod transaction;
 mod trash;
+mod worktree;
 
 pub use repository::{require_checkout, with_remote_env, Repository};

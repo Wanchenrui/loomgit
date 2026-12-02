@@ -1,0 +1,166 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const {execFileSync} = require('node:child_process')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const {createSession} = require('./native-service.cjs')
+
+function fixture(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loomgit history ' "))
+  const session = createSession()
+  t.after(async () => {
+    await session.close()
+    fs.rmSync(dir, {recursive: true, force: true, maxRetries: 8, retryDelay: 150})
+  })
+  const git = (...args) => execFileSync('git', ['-C', dir, ...args], {windowsHide:true, encoding:'utf8', stdio:['ignore','pipe','pipe']}).trimEnd()
+  git('init','-q','-b','main')
+  git('config','user.name','History Test')
+  git('config','user.email','history@loomgit.invalid')
+  git('config','core.autocrlf','false')
+  git('config','commit.gpgSign','false')
+  const put = (file, text) => fs.writeFileSync(path.join(dir,file), text)
+  const commit = msg => { git('add','.'); git('commit','-qm',msg); return git('rev-parse','HEAD') }
+  const call = (method, params = {}) => session.call(dir,method,params)
+  return {dir, git, put, commit, call}
+}
+
+test('interactive rebase reorders, rewords and squashes a four-branch stack with one journal rollback', async t => {
+  const {dir, git, put, commit, call} = fixture(t)
+  put('base','base\n'); const base = commit('base')
+  git('switch','-qc','stack-1')
+  for (const file of ['one','two','three']) { put(file,file); commit(file) }
+  const before = [git('rev-parse','HEAD')]
+  for (const layer of [2,3,4]) {
+    git('switch','-qc','stack-' + layer); put('layer-' + layer,String(layer)); before.push(commit('layer ' + layer))
+  }
+  const originalTree = git('rev-parse','HEAD^{tree}')
+  git('switch','-q','stack-1')
+  put('local','preserve\n')
+  const plan = await call('rebase.preview',{base})
+  assert.equal(plan.tipBranch,'stack-4')
+  assert.equal(plan.updateRefs,true)
+  assert.equal(plan.steps.length,6)
+  const [first, second, third, ...rest] = plan.steps
+  const msg = 'new subject $(exit 12)\n\n中文正文'
+  const steps = [second,{...first,action:'reword',message:msg},{...third,action:'squash'},...rest]
+  await assert.rejects(call('rebase.execute',{...plan, steps:[...steps,steps[0]]}),/序列/)
+  const run = await call('rebase.execute',{...plan,steps})
+  assert.equal(run.paused,false,run.message)
+  assert.equal(git('branch','--show-current'),'stack-1')
+  assert.match(git('show','-s','--format=%B','stack-1'),/new subject \$\(exit 12\)/)
+  assert.equal(git('rev-parse','stack-4^{tree}'),originalTree)
+  assert.equal(git('log','-1','--format=%s','stack-1^'),'two')
+  for (let i=0; i<4; i++) {
+    assert.notEqual(git('rev-parse','stack-'+(i+1)),before[i])
+    if (i) assert.equal(git('rev-parse','stack-'+(i+1)+'^'),git('rev-parse','stack-'+i))
+  }
+  assert.equal(fs.readFileSync(path.join(dir,'local'),'utf8'),'preserve\n')
+  const rollback = await call('recovery.rollback',{recordId:run.recovery.id})
+  assert.equal(rollback.ok,true,rollback.message)
+  for(let i=0;i<4;i++) assert.equal(git('rev-parse','stack-'+(i+1)),before[i])
+  assert.equal(fs.readFileSync(path.join(dir,'local'),'utf8'),'preserve\n')
+})
+
+test('Smart Absorb sends staged hunks to unique unpushed ancestors and preserves ambiguous and unstaged bytes', async t => {
+  const {dir, git, put, commit, call} = fixture(t)
+  const lines = Array.from({length:30}, (_,i) => 'line ' + i)
+  const save = () => put('driver.txt',lines.join('\n')+'\n')
+  save(); const base=commit('upstream')
+  git('update-ref','refs/remotes/origin/main',base)
+  git('switch','-qc','feature')
+  put('gap.txt','left\nseparator\nright\n')
+  lines[1]='a1'; lines[20]='a20'; save(); commit('first')
+  put('gap.txt','left\nright\n')
+  lines[9]='b9'; lines[21]='b21'; save(); const head=commit('second')
+  lines[1]='fix a'; lines[9]='fix b'; lines[20]='ambiguous a'; lines[21]='ambiguous b'; lines[27]='upstream remains'
+  put('gap.txt','LEFT\nRIGHT\n')
+  save(); git('add','driver.txt','gap.txt')
+  const staged=git('write-tree')
+  lines[29]='never staged'; save()
+  const bytes=fs.readFileSync(path.join(dir,'driver.txt'))
+  const result=await call('rebase.absorb',{base})
+  assert.equal(result.paused,false,result.message)
+  assert.equal(result.details.absorbed.length,2)
+  assert.equal(result.details.remaining.length,3)
+  assert.match(result.details.remaining.find(h=>h.path==='gap.txt').reason,/不能交换/)
+  assert.equal(git('show','HEAD:gap.txt'),'left\nright')
+  assert.equal(git('rev-list','--count',base+'..HEAD'),'2')
+  assert.equal(git('show','HEAD^:driver.txt').split('\n')[1],'fix a')
+  assert.equal(git('show','HEAD:driver.txt').split('\n')[9],'fix b')
+  assert.equal(git('show','HEAD:driver.txt').split('\n')[20],'a20')
+  assert.equal(git('write-tree'),staged)
+  assert.deepEqual(fs.readFileSync(path.join(dir,'driver.txt')),bytes)
+  const rollback=await call('recovery.rollback',{recordId:result.recovery.id})
+  assert.equal(rollback.ok,true,rollback.message)
+  assert.equal(git('rev-parse','HEAD'),head)
+  assert.equal(git('write-tree'),staged)
+  assert.deepEqual(fs.readFileSync(path.join(dir,'driver.txt')),bytes)
+})
+
+for(const destination of ['worktree','commit']) test('extracts selected legacy-encoded lines from an ancestor into '+destination, async t => {
+  const {dir,git,put,commit,call}=fixture(t)
+  const raw=(a,b)=>Buffer.concat([Buffer.from([0xb2,0xe2,0xca,0xd4]),Buffer.from('\r\n'+a+'\r\nmiddle\r\n'+b+'\r\n')])
+  put('source.txt',raw('old','old 2'));commit('base')
+  git('switch','-qc','topic')
+  put('source.txt',raw('new','new 2'));const hash=commit('edits')
+  put('last','end');const last=commit('later')
+  const params={hash,path:'source.txt',destination,message:'split change'}
+  const view=await call('commit.extractPatch',{...params,preview:true})
+  const lineIndices=view.hunks[0].lines.filter(l=>['new','old'].includes(l.text)).map(l=>l.lineIndex)
+  assert.equal(lineIndices.length,2)
+  const run=await call('commit.extractPatch',{...params,selection:{hunkIndex:0,lineIndices}})
+  assert.equal(run.paused,false,run.message)
+  assert.notEqual(git('rev-parse','HEAD'),last)
+  assert.deepEqual(fs.readFileSync(path.join(dir,'source.txt')),raw('new','new 2'))
+  const gitBytes = rev => execFileSync('git',['-C',dir,'show',rev+':source.txt'])
+  if(destination==='worktree') {
+    assert.deepEqual(gitBytes('HEAD'),raw('old','new 2'))
+    assert.match(git('diff','--name-only'),/source.txt/)
+    assert.equal(git('diff','--cached','--name-only'),'')
+  } else {
+    assert.equal(git('show','-s','--format=%s','HEAD^'),'split change')
+    assert.deepEqual(gitBytes('HEAD^^'),raw('old','new 2'))
+    assert.equal(git('status','--porcelain'),'')
+  }
+  const rollback=await call('recovery.rollback',{recordId:run.recovery.id})
+  assert.equal(rollback.ok,true,rollback.message)
+  assert.equal(git('rev-parse','HEAD'),last)
+})
+
+test('explicit edit, fixup and drop resume through the sequencer', async t => {
+  const {git,put,commit,call} = fixture(t)
+  put('base','base'); const base = commit('base')
+  git('switch','-qc','stack')
+  for (const f of ['a','b','c']) {put(f,f);commit(f)}
+  const plan = await call('rebase.preview',{base})
+  const actions = ['edit','fixup','drop']
+  const steps = plan.steps.map((s,i)=>({...s,action:actions[i]}))
+  const run = await call('rebase.execute',{...plan,steps})
+  assert.equal(run.paused,true)
+  put('a','edited');git('add','a');git('commit','--amend','--no-edit')
+  const done=await call('sequencer.continue')
+  assert.equal(done.ok,true,done.message)
+  assert.equal(done.paused,false,done.message)
+  assert.equal(git('rev-list','--count',base+'..HEAD'),'1')
+  assert.equal(git('show','HEAD:a'),'edited')
+  assert.equal(git('show','HEAD:b'),'b')
+  assert.equal(git('ls-tree','--name-only','HEAD','--','c'),'')
+})
+
+test('edit pause and abort restore the original checkout and dirty worktree', async t => {
+  const {dir,git,put,commit,call}=fixture(t)
+  put('a','base');const base=commit('upstream')
+  git('switch','-qc','topic')
+  put('a','new');commit('one');put('b','two');const head=commit('two')
+  put('a','unstaged')
+  const plan=await call('rebase.preview',{base})
+  const steps=plan.steps.map((s,i)=>i?s:{...s,action:'edit'})
+  const run=await call('rebase.execute',{...plan,steps})
+  assert.equal(run.paused,true)
+  const done=await call('sequencer.abort')
+  assert.equal(done.ok,true,done.message)
+  assert.equal(git('rev-parse','HEAD'),head)
+  assert.equal(git('branch','--show-current'),'topic')
+  assert.equal(fs.readFileSync(path.join(dir,'a'),'utf8'),'unstaged')
+})

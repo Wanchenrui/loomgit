@@ -18,11 +18,14 @@ use tungstenite::{
 #[test]
 fn encrypted_session_checks_origin_bearer_and_allows_one_upgrade() {
     let origin = "http://127.0.0.1:8181";
-    let mut child = Command::new(env!("CARGO_BIN_EXE_loomgit-daemon"))
-        .args(["--websocket", "127.0.0.1:0", "--origin", origin])
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
+    let mut child = Command::new(
+        std::env::var_os("LOOMGIT_DAEMON")
+            .unwrap_or_else(|| env!("CARGO_BIN_EXE_loomgit-daemon").into()),
+    )
+    .args(["--websocket", "127.0.0.1:0", "--origin", origin])
+    .stdout(Stdio::piped())
+    .spawn()
+    .unwrap();
     let mut line = String::new();
     BufReader::new(child.stdout.take().unwrap())
         .read_line(&mut line)

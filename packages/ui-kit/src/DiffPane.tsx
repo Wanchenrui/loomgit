@@ -32,7 +32,7 @@ export function DiffPane({client, repo, request, name, write, baskets=[], busy=f
     </div></div>
     {!result ? <p className="lg-note" role="status">正在读取差异…</p>
       : result.ok === false ? <div className="lg-note" role="alert">{result.message} <button onClick={() => setRetry(retry + 1)}>重试</button></div>
-      : interactive && write && !split && result.hunks?.length && (request.kind==='staged'||request.kind==='worktree') ? <PatchSelection key={result.fileSha+':'+contextLines+':'+ignoreWhitespace} result={result} path={request.path} kind={request.kind} write={write} baskets={baskets} busy={busy} contextLines={contextLines} ignoreWhitespace={ignoreWhitespace}/>
+      : interactive && write && result.hunks?.length && (request.kind==='staged'||request.kind==='worktree') ? <PatchSelection key={result.fileSha+':'+contextLines+':'+ignoreWhitespace} result={result} split={split} path={request.path} kind={request.kind} write={write} baskets={baskets} busy={busy} contextLines={contextLines} ignoreWhitespace={ignoreWhitespace}/>
       : text ? <Suspense fallback={<pre className="lg-raw">{text}</pre>}><Patch name={name} text={text} split={split}/></Suspense>
       : <p className="lg-note">没有可显示的文本差异。</p>}
     {result?.truncated && <p className="lg-note">当前显示部分差异。{!expanded && <button onClick={() => setExpanded(true)}>读取更多</button>}</p>}

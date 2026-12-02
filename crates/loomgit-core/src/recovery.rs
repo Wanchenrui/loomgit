@@ -271,6 +271,8 @@ pub(crate) fn initial_branches(repo: &Repository, state: &Value, steps: &[Value]
 pub(crate) fn outcome(repo: &Repository, record: &mut Value, state: &Value) -> R<()> {
     record["after"] = json!({"head":state["head"],"currentBranch":state["currentBranch"],"detached":state["detached"]});
     record["afterOperation"] = state["operationInProgress"].clone();
+    record["sequencerId"] = state["operationInProgress"].as_str()
+        .map_or(Value::Null, |op| json!(crate::merge::sequence_id(repo, op)));
     record["afterHasConflicts"] = json!(conflicts(state));
     if record["preDetached"] != true {
         record["afterOriginalHead"] = json!(read_ref(

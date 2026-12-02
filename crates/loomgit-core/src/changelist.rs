@@ -251,13 +251,13 @@ impl Repository {
 }
 
 // Hold Git's real index lease while building an alternate index. Publishing that lease is one rename.
-struct IndexEdit {
+pub(crate) struct IndexEdit {
     pending: PathBuf,
     dest: PathBuf,
     owned: bool,
 }
 impl IndexEdit {
-    fn new(repo: &Repository) -> R<Self> {
+    pub(crate) fn new(repo: &Repository) -> R<Self> {
         let dest = repo.git_dir.join("index");
         let pending = repo.git_dir.join("index.lock");
         let mut file = fs::OpenOptions::new()
@@ -282,10 +282,10 @@ impl IndexEdit {
         }
         Ok(this)
     }
-    fn path(&self) -> &Path {
+    pub(crate) fn path(&self) -> &Path {
         &self.pending
     }
-    fn install(&mut self) -> R<()> {
+    pub(crate) fn install(&mut self) -> R<()> {
         fs::rename(&self.pending, &self.dest).map_err(|e| e.to_string())?;
         self.owned = false;
         Ok(())
@@ -439,6 +439,7 @@ fn build_indices(
                 )?;
             }
         } else if ledger.includes(base, target, allow_locked)? {
+            repo.guard_pointer(f, !staged)?;
             let paths = if original.is_empty() {
                 vec![path]
             } else {
@@ -508,6 +509,9 @@ pub(crate) fn commit(
     }
     let args: Vec<_> = args.iter().map(String::as_str).collect();
     if target.is_empty() && ledger.assignments.is_empty() && !ledger.basket("default")?.locked {
+        for file in state["files"].as_array().into_iter().flatten() {
+            repo.guard_pointer(file, p["stagedOnly"] != true)?;
+        }
         if p["stagedOnly"] != true {
             repo.git(&["add", "-A"])?;
         }
@@ -530,4 +534,37 @@ pub(crate) fn commit(
     repo.git_index(&args, &selected)?;
     after.install()?;
     ledger.retire(repo, consumed)
+}
+
+pub(crate) fn commit_linked_child<'a>(
+    repo: &'a Repository,
+    state: &Value,
+    after: &IndexEdit,
+    message: &str,
+) -> R<impl FnOnce() -> R<()> + 'a> {
+    let mut ledger = Ledger::read(repo)?;
+    let mut consumed = Vec::new();
+    let args = ["commit", "-m", message];
+    if ledger.assignments.is_empty() && !ledger.basket("default")?.locked {
+        for file in state["files"].as_array().into_iter().flatten() {
+            repo.guard_pointer(file, true)?;
+        }
+        repo.git_index(&["add", "-A", "--", "."], after.path())?;
+        repo.git_index(&args, after.path())?;
+    } else {
+        let temp = tempfile::tempdir_in(&repo.git_dir).map_err(|e| e.to_string())?;
+        let selected = temp.path().join("commit-index");
+        consumed = build_indices(
+            repo,
+            &ledger,
+            state,
+            "",
+            false,
+            false,
+            &selected,
+            after.path(),
+        )?;
+        repo.git_index(&args, &selected)?;
+    }
+    Ok(move || ledger.retire(repo, consumed))
 }

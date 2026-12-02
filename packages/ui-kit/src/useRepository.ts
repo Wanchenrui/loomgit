@@ -73,10 +73,15 @@ export function useRepository(client: WorkbenchClient, initialPath?: string) {
     setNotice('')
     try {
       const input = {repoPath: repo.path, expected: checkoutFor(repo), ...params}
-      if (!['plan.execute','recovery.rollback'].includes(method)) {
+      if (!['plan.execute','recovery.rollback','rebase.execute','rebase.absorb','commit.extractPatch','sequencer.continue','sequencer.skip','sequencer.abort'].includes(method)) {
         const reply = await client.request<Snapshot>(method, input)
-        const next = reply.files ? reply : await client.request<Snapshot>('repository.snapshot', {repoPath:repo.path})
-        if (version.current === epoch) { setRepo(next); setNotice(label + '完成') }
+        let openError = ''
+        if (method==='worktree.add' && params.openInHost) {
+          try { await client.request('host.openWorktree',{repoPath:repo.path,path:reply.path}) }
+          catch (error) { openError = '工作树已创建。宿主打开失败。' + errorMessage(error) }
+        }
+        const next = Array.isArray(reply?.files) && reply?.path ? reply : await client.request<Snapshot>('repository.snapshot', {repoPath:repo.path})
+        if (version.current === epoch) { setRepo(next); setNotice(label + '完成'); if (openError) setError(openError) }
       } else {
         const result = await client.request<Execution>(method, input)
         if (version.current !== epoch) return false

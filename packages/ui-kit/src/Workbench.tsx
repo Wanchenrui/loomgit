@@ -4,7 +4,7 @@ import { Baskets } from './Baskets'
 import type { Ledger, TrashEntry } from './types'
 import { canRestore, sectionRows, sections } from './items'
 import type { PlanInput, PlanMode } from './PlanDrawer'
-import { checkoutFor, errorMessage, type Recovery, type ReflogEntry, type Section, type Snapshot, type WorkbenchProps } from './types'
+import { checkoutFor, errorMessage, type Commit, type Recovery, type ReflogEntry, type Section, type Snapshot, type WorkbenchProps } from './types'
 import { useRepository } from './useRepository'
 import './workbench.css'
 
@@ -17,6 +17,7 @@ export function Workbench({client, chooseDirectory, initialPath}: WorkbenchProps
   const {repo, records, error, notice, busy, load, write, setError} = useRepository(client, initialPath)
   const [section, setSection] = useState<Section>('changes')
   const [selected, setSelected] = useState<Partial<Record<Section, string>>>({})
+  const [graphCommit,setGraphCommit] = useState<{path:string;commit:Commit}>()
   const [drawer, setDrawer] = useState<Drawer | null>(null)
   const [connecting, setConnecting] = useState(false)
   const [input, setInput] = useState('')
@@ -65,7 +66,10 @@ export function Workbench({client, chooseDirectory, initialPath}: WorkbenchProps
   }, [client, section, repo, setError])
   const lists = useMemo(() => repo && sectionRows(repo, records, log?.repo === repo ? log.entries : [], ledger,trash), [repo, records, log,ledger,trash])
   const rows = lists?.[section] ?? []
-  const row = rows.find((item) => item.key === selected[section]) ?? rows[0]
+  const picked = graphCommit?.path===repo?.path ? graphCommit?.commit : undefined
+  const deepRow = section==='history' && picked && selected.history===picked.hash
+    ? {key:picked.hash,label:picked.message,group:'提交历史',target:{kind:'commit' as const,commit:picked}} : undefined
+  const row = deepRow ?? rows.find((item) => item.key === selected[section]) ?? rows[0]
   const activeIndex = rows.findIndex((item) => item === row)
   const closeDrawer = useCallback(() => { setDrawer(null); restoreFocus.current?.focus() }, [])
   const openDrawer = (next: Drawer) => {
@@ -197,8 +201,8 @@ export function Workbench({client, chooseDirectory, initialPath}: WorkbenchProps
       </nav>
       <main className="lg-canvas" ref={canvas} tabIndex={-1} aria-label="焦点预览">
         {repo.operationInProgress && <p className="lg-warning">仓库正在执行 {repo.operationInProgress}</p>}
-        <Suspense fallback={<p className="lg-note">正在打开预览…</p>}><Canvas key={repo.path + ':' + (row?.key ?? section) + ':' + repo.head} repo={repo} row={row} section={section} client={client} busy={Boolean(busy)} onStage={stage} write={write} baskets={ledger?.baskets??[]}
-          onCommit={(hash) => {setSection('history'); setSelected({...selected, history: hash})}}
+        <Suspense fallback={<p className="lg-note">正在打开预览…</p>}><Canvas key={repo.path + ':' + (section==='history' || section==='branches' ? 'graph' : section==='changes' && (repo.hasConflicts || repo.operationInProgress) ? 'merge' : row?.key ?? section)} repo={repo} row={row} section={section} client={client} busy={Boolean(busy)} onStage={stage} write={write} baskets={ledger?.baskets??[]}
+          onCommit={(commit) => {setGraphCommit({path:repo.path,commit});setSection('history'); setSelected({...selected, history: commit.hash})}}
           onRestore={() => {if (row?.target.kind === 'record') openRestore(row.target.record)}}/></Suspense>
       </main>
       {drawer?.mode === 'restore' ? <aside className="lg-drawer" aria-label="恢复快照"><header><h2>恢复快照</h2>

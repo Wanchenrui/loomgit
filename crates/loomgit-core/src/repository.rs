@@ -40,6 +40,7 @@ pub struct Repository {
     pub common_dir: PathBuf,
     writes: Arc<WriteQueue>,
     reads: Arc<Mutex<read_session::ReadSession>>,
+    pub(crate) history: Arc<crate::history::Sessions>,
     pub(crate) last_blob: Arc<Mutex<Option<(gix::hash::ObjectId, Arc<[u8]>)>>>,
 }
 
@@ -52,12 +53,14 @@ impl Repository {
         let git_dir = dunce::canonicalize(objects.git_dir()).map_err(|e| e.to_string())?;
         let common_dir = dunce::canonicalize(objects.common_dir.as_deref().unwrap_or(&git_dir))
             .map_err(|e| e.to_string())?;
+        let history = crate::history::Sessions::shared(&git_dir);
         Ok(Self {
             cwd,
             git_dir,
             writes: WriteQueue::shared(&common_dir),
             common_dir,
             reads: Arc::new(Mutex::new(read_session::ReadSession::new(objects))),
+            history,
             last_blob: Default::default(),
         })
     }
@@ -133,6 +136,20 @@ impl Repository {
         } else {
             Err(text)
         }
+    }
+
+    pub(crate) fn run_editor(&self, args: &[&str], editor: &str, state: &Path) -> Result<()> {
+        let mut command = Self::command(&self.cwd, args);
+        command
+            .env("GIT_EDITOR", format!("{editor} --commit-editor"))
+            .env("GIT_SEQUENCE_EDITOR", format!("{editor} --sequence-editor"))
+            .env("LOOMGIT_REBASE_STATE", state);
+        let output = process::output(&mut command, 65536, Duration::from_secs(300))
+            .map_err(|e| e.to_string())?;
+        if output.code != 0 {
+            return Err(redact(&String::from_utf8_lossy(&output.stderr)));
+        }
+        Ok(())
     }
 
     fn command_result(&self, args: &[&str], index: Option<&Path>) -> Result<(i32, String)> {
@@ -254,7 +271,10 @@ impl Repository {
             }
             let file = selected(&state, path)?;
             match action {
-                "stage" => self.git(&["--literal-pathspecs", "add", "-A", "--", path])?,
+                "stage" => {
+                    self.guard_pointer(file, true)?;
+                    self.git(&["--literal-pathspecs", "add", "-A", "--", path])?
+                }
                 "unstage" => {
                     let mut args = if state["head"] == "" {
                         vec!["--literal-pathspecs", "rm", "--cached", "--force", "--"]

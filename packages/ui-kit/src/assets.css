@@ -1,0 +1,12 @@
+.lg-assets { display:grid; gap:12px; min-width:0 }
+.lg-assets h2,.lg-assets h3 { margin:4px 0; overflow-wrap:anywhere }
+.lg-assets fieldset { display:grid; gap:12px; border:0; padding:0; margin:0; min-width:0 }
+.lg-assets form { display:flex; align-items:end; flex-wrap:wrap; gap:8px; padding:8px 0 }
+.lg-assets label { display:grid; gap:3px; min-width:0 }
+.lg-assets label:has([type=checkbox]) { display:flex; align-items:center }
+.lg-assets label input,.lg-assets label select,.lg-assets label textarea { max-width:100% }
+.lg-assets code,.lg-module p { overflow-wrap:anywhere }
+.lg-asset-row { display:flex; align-items:center; flex-wrap:wrap; gap:10px }
+.lg-asset-row details,.lg-asset-row>button { margin-inline-start:auto }
+.lg-bisect summary,.lg-asset-row summary { cursor:pointer }
+.lg-bisect pre { max-height:12em; overflow:auto }

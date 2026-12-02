@@ -1,0 +1,18 @@
+.lg-rewrite { margin-block: 12px 18px; padding-block: 10px; border-block: 1px solid var(--line); }
+.lg-rewrite-controls { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; margin-block: 6px; }
+.lg-rewrite-controls label { display: grid; gap: 3px; max-width: 100%; color: var(--muted); font-size: 12px; }
+.lg-rewrite-controls select { max-width: 100%; }
+.lg-rewrite-steps { margin: 8px 0; padding: 0; list-style: none; max-height: 52vh; overflow: auto; }
+.lg-rewrite-steps li { display: grid; grid-template-columns: auto auto auto minmax(5em, 1fr) auto auto; gap: 7px; align-items: center; border-top: 1px solid var(--line); padding: 6px 0; }
+.lg-rewrite-steps li > span { overflow-wrap: anywhere; }
+.lg-rewrite-steps code { color: var(--muted); }
+.lg-rewrite-steps button { padding: 5px; }
+.lg-rewrite-grip { cursor: grab; color: var(--muted); }
+.lg-rewrite-steps textarea { grid-column: 2 / -1; color: var(--ink); background: var(--bg); border: 1px solid var(--line); padding: 8px; min-height: 4em; resize: vertical; font: inherit; }
+.lg-extract-lines { max-height: 40vh; overflow: auto; background: var(--bg); margin-block: 8px; }
+.lg-extract-lines label { display: grid; grid-template-columns: 18px max-content; align-items: center; gap: 7px; }
+.lg-extract-lines code { white-space: pre; }
+@media(max-width: 640px) {
+  .lg-rewrite-steps li { grid-template-columns: auto auto 1fr auto auto; }
+  .lg-rewrite-steps li > span:nth-child(4) { grid-column: 2 / -1; grid-row: 2; }
+}

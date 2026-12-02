@@ -80,8 +80,8 @@ final class WebSession implements AutoCloseable {
                 JsonObject frame = JsonParser.parseString(new String(data, StandardCharsets.UTF_8)).getAsJsonObject();
                 String method = frame.get("method").getAsString();
                 if (method.equals("host.status") || method.equals("repository.changed")) daemon.connected();
-                reply(out, 204, "", new byte[0]);
                 event.accept(frame);
+                reply(out, 204, "", new byte[0]);
                 return;
             }
             if (request[0].equals("GET") && (path.equals("/index.html") || path.matches("/assets/[A-Za-z0-9_./-]+")) && !path.contains("..")) {

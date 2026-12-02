@@ -4,7 +4,7 @@ Bundle-SymbolicName: com.loomgit.eclipse.core;singleton:=true
 Eclipse-BundleShape: dir
 Eclipse-PlatformFilter: (&(osgi.arch=x86_64)(|(osgi.os=win32)
  (osgi.os=linux)))
-Bundle-Version: 0.5.0
+Bundle-Version: 0.6.0
 Bundle-Name: LoomGit core
 Bundle-Vendor: LoomGit
 Bundle-RequiredExecutionEnvironment: JavaSE-11

@@ -53,14 +53,16 @@ test('external file write and branch switch publish repository.changed within 25
   ]) {
     await delay(150)
     let timer
-    const event = new Promise((resolve, reject) => {
-      timer = setTimeout(() => reject(new Error('watch event timed out')), 2000)
+    const event = new Promise(resolve => {
       accept = frame => {
         if (frame.method === 'repository.changed' && frame.params.scopes.includes(scope)) resolve({ frame, received: performance.timeOrigin + performance.now() })
       }
     })
     try {
-      const [_, { frame, received }] = await Promise.all([action(), event])
+      await action()
+      const { frame, received } = await Promise.race([event, new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('watch event timed out')), 2000)
+      })])
       assert.equal(frame.params.repoPath, repoPath)
       const ms = received - (await fs.stat(path.join(repoPath, filename))).mtimeMs
       assert.ok(ms >= 0)

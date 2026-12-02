@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$Daemon,
     [Alias('WebDist')][string]$Web,
-    [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\..\dist\LoomGit-0.5.0-windows-x64')
+    [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\..\dist\LoomGit-0.6.0-windows-x64')
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
@@ -11,6 +11,8 @@ $manifest = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'package.js
 $manifest.name = 'vscode'
 $version = $manifest.version
 $daemonFile = (Get-Item -LiteralPath $Daemon).FullName
+if ((Get-Item -LiteralPath $daemonFile).Length -ge 8000000) { throw 'Windows daemon exceeds 8 MB' }
+if ((& $daemonFile --version) -ne "loomgit-daemon $version") { throw 'Daemon and VSIX versions differ.' }
 if (!$Web) {
     $Web = Join-Path $env:LOCALAPPDATA ('LoomGitBuild\vscode-web-' + [guid]::NewGuid().ToString('N'))
     Push-Location (Join-Path $PSScriptRoot '..\..')

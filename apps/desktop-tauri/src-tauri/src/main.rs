@@ -43,7 +43,17 @@ async fn rpc(state: State<'_, Arc<Desktop>>, frame: Value) -> Result<Option<Valu
     });
     tauri::async_runtime::spawn_blocking(move || {
         let _write = write;
-        desktop.service.dispatch(&frame)
+        let mut reply = desktop.service.dispatch(&frame);
+        if frame["method"] == "host.openWorktree" {
+            if let Some(response) = reply.as_mut() {
+                if let Some(path) = response["result"]["path"].as_str() {
+                    if let Err(err) = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).arg(path).spawn()) {
+                        *response = serde_json::json!({"jsonrpc":"2.0","id":frame["id"],"error":{"code":-32000,"message":err.to_string()}});
+                    }
+                }
+            }
+        }
+        reply
     })
     .await
     .map_err(|_| "Git 工作线程意外停止。".to_owned())
@@ -71,6 +81,9 @@ async fn workbench_ready(window: tauri::WebviewWindow) -> Result<Option<Value>, 
 }
 
 fn main() {
+    if let Some(result) = loomgit_daemon::editor_entry() {
+        std::process::exit(if result.is_ok() { 0 } else { 1 });
+    }
     if let Some(result) = loomgit_daemon::askpass::entry() {
         std::process::exit(if result.is_ok() { 0 } else { 1 });
     }

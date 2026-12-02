@@ -164,7 +164,12 @@ fn execute(
     if has_local_steps && (!state["operationInProgress"].is_null() || conflicts(&state)) {
         return Err("仓库有进行中的操作或未合并文件，请先处理。".into());
     }
-    if has_local_steps && dirty_module(&state) {
+    if dirty_module(&state)
+        && steps.iter().any(|s| {
+            let op = field(s, "operation");
+            changes_worktree(op) && op != "commit" && op != "branch"
+        })
+    {
         return Err("子模块有未提交改动，请先在子模块中处理。".into());
     }
     if field(&state, "head").is_empty()

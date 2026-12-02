@@ -113,7 +113,7 @@ pub(crate) fn working(repo: &Repository, name: &str, index_mode: Option<&str>) -
     })
 }
 
-pub(super) struct Format {
+pub(crate) struct Format {
     pub codec: &'static Encoding,
     pub declared: bool,
     pub normalize: bool,

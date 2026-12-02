@@ -4,11 +4,14 @@ use std::process::{Command, Stdio};
 
 #[test]
 fn stdio_correlates_responses_and_drains_on_eof() {
-    let mut daemon = Command::new(env!("CARGO_BIN_EXE_loomgit-daemon"))
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
+    let mut daemon = Command::new(
+        std::env::var_os("LOOMGIT_DAEMON")
+            .unwrap_or_else(|| env!("CARGO_BIN_EXE_loomgit-daemon").into()),
+    )
+    .stdin(Stdio::piped())
+    .stdout(Stdio::piped())
+    .spawn()
+    .unwrap();
     let mut input = daemon.stdin.take().unwrap();
     writeln!(input, "invalid").unwrap();
     writeln!(input, "{}", "x".repeat(1024 * 1024)).unwrap();
@@ -48,12 +51,15 @@ fn stdio_correlates_responses_and_drains_on_eof() {
 
 #[test]
 fn broken_stdout_fails_with_stdin_still_open() {
-    let mut daemon = Command::new(env!("CARGO_BIN_EXE_loomgit-daemon"))
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
+    let mut daemon = Command::new(
+        std::env::var_os("LOOMGIT_DAEMON")
+            .unwrap_or_else(|| env!("CARGO_BIN_EXE_loomgit-daemon").into()),
+    )
+    .stdin(Stdio::piped())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::null())
+    .spawn()
+    .unwrap();
     let mut input = daemon.stdin.take().unwrap();
     drop(daemon.stdout.take());
     writeln!(input, r#"{{"jsonrpc":"2.0","id":1,"method":"initialize"}}"#).unwrap();

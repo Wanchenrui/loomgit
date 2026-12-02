@@ -16,12 +16,13 @@ export interface Checkout {
   detached: boolean
   upstream?: { remote: string; ref: string; head: string } | null
 }
-export interface ChangedFile { path: string; originalPath?: string; index: string; workingDir: string; dirtySubmodule?: boolean }
+export interface ChangedFile { path: string; originalPath?: string; index: string; workingDir: string; dirtySubmodule?: boolean; pointerChanged?: boolean }
 export interface Branch { name: string; current: boolean; remote: boolean; hash: string; upstream?: Checkout['upstream'] }
 export interface Commit { hash: string; shortHash: string; parents: string[]; message: string; author: string; date: string; refs: string[]; lane?: number }
 export interface Stash { selector: string; hash: string; message: string }
-export interface Worktree { path: string; head: string; branch: string }
+export interface Worktree { path: string; head: string; branch: string; locked?: boolean; prunable?: boolean }
 export interface Snapshot extends Checkout {
+  historyVersion?: string | null
   name: string
   path: string
   files: ChangedFile[]
@@ -34,6 +35,8 @@ export interface Snapshot extends Checkout {
   tracking: string
   ahead: number
   behind: number
+  bisectActive?: boolean
+  hasConflicts?: boolean
   operationInProgress?: string | null
 }
 export interface ReflogEntry { hash: string; shortHash: string; selector: string; summary: string }

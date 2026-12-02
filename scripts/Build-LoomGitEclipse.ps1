@@ -1,6 +1,9 @@
 param(
     [string]$Daemon,
     [string]$LinuxDaemon,
+    [string]$Zig = $env:LOOMGIT_ZIG,
+    [string]$Clang,
+    [string]$MuslHeaders,
     [string]$TargetRepository = 'https://download.eclipse.org/releases/2024-06'
 )
 $ErrorActionPreference = 'Stop'
@@ -13,7 +16,8 @@ if (!$Daemon) {
     $Daemon = "$env:CARGO_TARGET_DIR\release\loomgit-daemon.exe"
 }
 $version = & $Daemon --version
-if ($LASTEXITCODE -or $version -notmatch '\b0\.5\.0\b') { throw "M2 daemon 0.5.0 required: $version" }
+if ($LASTEXITCODE -or $version -notmatch '\b0\.6\.0\b') { throw "M3 daemon 0.6.0 required: $version" }
+if ((Get-Item -LiteralPath $Daemon).Length -ge 8000000) { throw 'Windows daemon exceeds 8 MB' }
 $eclipse = Join-Path $loomWorkspace 'extensions\eclipse'
 $bin = Join-Path $eclipse 'com.loomgit.eclipse.core\bin'
 $web = Join-Path $eclipse 'com.loomgit.eclipse.ui\web'
@@ -31,20 +35,60 @@ if (!$LinuxDaemon) {
     $oldBuildFlags = $env:CARGO_BUILD_RUSTFLAGS
     $oldHostLinker = $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER
     try {
+        $crossEnv = @{}
+        $settings = @{}
+        if ($Clang) {
+            $toolPath = (Resolve-Path -LiteralPath $Clang).Path
+            $headers = (Resolve-Path -LiteralPath $MuslHeaders).Path
+            $settings = @{
+                LOOMGIT_MUSL_CLANG = $toolPath
+                LOOMGIT_MUSL_HEADERS = $headers
+                PYTHONPATH = $PSScriptRoot + ';' + $env:PYTHONPATH
+                PYTHONDONTWRITEBYTECODE = '1'
+                CC_x86_64_unknown_linux_musl = 'python -m loomgit_musl_cc'
+                CXX_x86_64_unknown_linux_musl = 'python -m loomgit_musl_cc'
+                AR_x86_64_unknown_linux_musl = (Resolve-Path (Join-Path (Split-Path $toolPath) 'llvm-ar.exe')).Path
+                CRATE_CC_NO_DEFAULTS = '1'
+                CFLAGS_x86_64_unknown_linux_musl = '-Os -ffunction-sections -fdata-sections -fPIC'
+            }
+        } elseif (!$env:CC_x86_64_unknown_linux_musl) {
+            if (!$Zig) { $Zig = (Get-Command zig -ErrorAction SilentlyContinue).Source }
+            if (!$Zig) { throw 'Set -Zig <zig.exe>, CC_x86_64_unknown_linux_musl or -LinuxDaemon <ELF> for Linux grammar compilation.' }
+            $toolPath = (Resolve-Path -LiteralPath $Zig).Path
+            $settings = @{
+                Path = (Split-Path $toolPath) + ';' + $env:Path
+                CC_x86_64_unknown_linux_musl = (Split-Path -Leaf $toolPath) + ' cc -target x86_64-linux-musl'
+                AR_x86_64_unknown_linux_musl = (Get-Command ar -ErrorAction Stop).Source
+                CRATE_CC_NO_DEFAULTS = '1'
+                CFLAGS_x86_64_unknown_linux_musl = '-Os -ffunction-sections -fdata-sections -fPIC'
+            }
+        }
+        foreach ($entry in $settings.GetEnumerator()) {
+            $crossEnv[$entry.Key] = [Environment]::GetEnvironmentVariable($entry.Key)
+            [Environment]::SetEnvironmentVariable($entry.Key,$entry.Value)
+        }
         $env:CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS = $flags
         $env:CARGO_BUILD_RUSTFLAGS = '-C link-self-contained=yes'
         $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = $loomLinker
         Remove-Item Env:RUSTFLAGS
         $linuxBuild = Join-Path $loomBuild 'target-eclipse-linux'
-        & cargo build --locked --release -p loomgit-daemon --manifest-path "$loomWorkspace\Cargo.toml" --target-dir $linuxBuild --target $linuxTarget
+        & cargo rustc --locked --release -p loomgit-daemon --bin loomgit-daemon --manifest-path "$loomWorkspace\Cargo.toml" --target-dir $linuxBuild --target $linuxTarget -- -C link-arg=--icf=all
         if ($LASTEXITCODE) { throw 'Linux daemon cross-build failed' }
         $LinuxDaemon = Join-Path $linuxBuild "$linuxTarget\release\loomgit-daemon"
     } finally {
+        foreach ($key in $crossEnv.Keys) { [Environment]::SetEnvironmentVariable($key,$crossEnv[$key]) }
         $env:CARGO_BUILD_RUSTFLAGS = $oldBuildFlags
         $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = $oldHostLinker
         $env:RUSTFLAGS = $flags
         $env:CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS = $oldTargetFlags
     }
+}
+if ((Get-Item -LiteralPath $LinuxDaemon).Length -ge 8000000) { throw 'Linux daemon exceeds 8 MB' }
+$elf = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $LinuxDaemon).Path)
+if ($elf.Length -lt 64 -or [BitConverter]::ToString($elf,0,6) -ne '7F-45-4C-46-02-01' -or
+    [BitConverter]::ToUInt16($elf,18) -ne 62 -or
+    ![Text.Encoding]::ASCII.GetString($elf).Contains($version.Trim())) {
+    throw 'Expected an x86_64 Linux ELF matching the Windows daemon version.'
 }
 $linux = Join-Path $bin 'linux-x86_64'
 New-Item -Force -ItemType Directory $linux | Out-Null
@@ -65,10 +109,10 @@ try {
     Copy-Item -LiteralPath "$dist\assets","$dist\index.html" -Destination $web -Recurse -Force
     & mvn -B -ntp -f "$eclipse\pom.xml" "-Dloomgit.target=$TargetRepository" clean package
     if ($LASTEXITCODE) { throw 'Eclipse Tycho build failed' }
-    $archive = Get-Item "$eclipse\com.loomgit.eclipse.repository\target\com.loomgit.eclipse.repository-0.5.0.zip"
-    $publish = Join-Path $loomWorkspace 'dist\LoomGit-0.5.0-windows-x64'
+    $archive = Get-Item "$eclipse\com.loomgit.eclipse.repository\target\com.loomgit.eclipse.repository-0.6.0.zip"
+    $publish = Join-Path $loomWorkspace 'dist\LoomGit-0.6.0-windows-x64'
     New-Item -Force -ItemType Directory $publish | Out-Null
-    $output = Join-Path $publish 'loomgit-eclipse-p2-0.5.0.zip'
+    $output = Join-Path $publish 'loomgit-eclipse-p2-0.6.0.zip'
     Copy-Item -LiteralPath $archive.FullName -Destination $output -Force
     Get-FileHash -LiteralPath $output
 } finally { Pop-Location }

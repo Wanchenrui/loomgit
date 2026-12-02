@@ -1,3 +1,5 @@
+pub mod merge;
+
 use chardetng::EncodingDetector;
 pub use encoding_rs::{Encoding, GB18030, GBK, SHIFT_JIS, UTF_8};
 use gix_imara_diff::{Algorithm, Diff, InternedInput};

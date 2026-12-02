@@ -23,7 +23,7 @@ async function run(){
   const child=spawn(path.resolve(process.argv[2]),[repo],{windowsHide:true,env:{...process.env,
     WEBVIEW2_USER_DATA_FOLDER:path.join(temp,'webview'),WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port,
     LOOMGIT_STATE_DIR:path.join(temp,'state')}})
-  let socket
+  let socket, linkedSocket
   async function until(fn,label) {
     const start=Date.now()
     while(Date.now()-start<55000) {
@@ -90,10 +90,52 @@ async function run(){
     await until(() => js("(() => { const row = [...document.querySelectorAll('[data-row]')].find(r => r.textContent.includes('control.txt')); row?.click(); return !!row })()"), 'trash entry')
     await until(() => js("(() => { const button = [...document.querySelectorAll('button')].find(b => b.textContent === '恢复原文件' && !b.disabled); button?.click(); return !!button })()"), 'restore button')
     await until(() => git('hash-object', '--no-filters', '--', 'control.txt').trim() === original, 'restored Git worktree bytes')
+    await js("document.querySelector('[data-section=changes]').click()")
+    await until(()=>js("!!document.querySelector('.lg-code-line.add')"),'restored worktree diff')
+    await js("document.querySelector('.lg-toggle button:last-child').click()")
+    await until(()=>js("(() => {const b=[...document.querySelectorAll('.lg-patch-block button')].find(b=>b.textContent==='暂存此块'&&!b.disabled);b?.click();return !!b})()"),'split block stage')
+    await until(()=>git('show',':control.txt')===fs.readFileSync(file,'utf8'),'split block reached index')
+    const linked=path.join(temp,'linked'), cache=path.join(repo,'Debug','main.o')
+    fs.mkdirSync(path.dirname(cache));fs.appendFileSync(path.join(repo,'.git','info','exclude'),'\nDebug/\n');fs.writeFileSync(cache,Buffer.from([0,22,33]))
+    const stamp=fs.statSync(cache,{bigint:true}).mtimeNs
+    await js("document.querySelector('[data-section=shelves]').click()")
+    await until(()=>js("!!document.querySelector('.lg-assets input[name=revision]:enabled')"),'worktree form')
+    const started=performance.now()
+    await until(()=>js("(()=>{const input=document.querySelector('.lg-assets input[name=path]:enabled');if(!input)return false;input.value="+JSON.stringify(linked)+";input.form.requestSubmit();return true})()"),'submit worktree form')
+    const opened=await until(async()=>{
+      const issue=await js("document.querySelector('.lg-alert')?.textContent || document.querySelector('.lg-assets [role=alert]')?.textContent")
+      if(issue)throw Error(issue)
+      const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()
+      return pages.find(p=>p.id!==target.id && p.type==='page' && p.url.includes('tauri.localhost'))
+    },'new desktop worktree window')
+    const windowMs=performance.now()-started
+    linkedSocket=new WebSocket(opened.webSocketDebuggerUrl)
+    await new Promise((resolve,reject)=>{linkedSocket.onopen=resolve;linkedSocket.onerror=reject})
+    async function linkedPath(){
+      const reply=new Promise((resolve,reject)=>{linkedSocket.onmessage=e=>{const r=JSON.parse(e.data);if(r.id===42)resolve(r.result?.result?.value)};linkedSocket.onerror=reject})
+      linkedSocket.send(JSON.stringify({id:42,method:'Runtime.evaluate',params:{expression:"document.querySelector('.lg-repo-label')?.title",returnByValue:true}}))
+      return reply
+    }
+    await until(async()=>(await linkedPath())?.toLowerCase()===linked.toLowerCase(),'new window connected to linked repository')
+    assert.equal(fs.statSync(cache,{bigint:true}).mtimeNs,stamp);assert.deepEqual(fs.readFileSync(cache),Buffer.from([0,22,33]))
+    console.log('PASS desktop split stage and worktree window, new WebView in '+windowMs.toFixed(1)+' ms')
     console.log('PASS desktop CLI repository, selected line, multiline commit, discard, trash restore, CRLF and no final newline')
   } finally {
+    if(linkedSocket?.readyState===1) linkedSocket.send(JSON.stringify({id:99,method:'Runtime.evaluate',params:{expression:"window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:'main'})"}}))
+    linkedSocket?.close()
     if(socket?.readyState===1) socket.send(JSON.stringify({id:100000,method:'Runtime.evaluate',params:{expression:"window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:'main'})"}}))
     socket?.close()
+    if (process.platform === 'win32' && child.pid) {
+      const closeLinked = `Get-CimInstance Win32_Process -Filter "ParentProcessId=$env:LOOMGIT_TEST_PARENT" |
+        Where-Object { $_.ExecutablePath -eq $env:LOOMGIT_TEST_EXE -and $_.CommandLine.Contains($env:LOOMGIT_TEST_LINKED) } |
+        ForEach-Object { $p=Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; if($p) {
+          [void]$p.CloseMainWindow(); if(!$p.WaitForExit(3000)){ $p.Kill(); $p.WaitForExit() }
+        }}`
+      execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',closeLinked],{
+        windowsHide:true,env:{...process.env,LOOMGIT_TEST_PARENT:String(child.pid),
+          LOOMGIT_TEST_EXE:path.resolve(process.argv[2]),LOOMGIT_TEST_LINKED:path.join(temp,'linked')}
+      })
+    }
     for(let i=0;child.exitCode===null && i<30;i++)await delay(100)
     if(child.exitCode===null)child.kill()
     try{fs.rmSync(temp,{recursive:true,force:true,maxRetries:10,retryDelay:180})}
