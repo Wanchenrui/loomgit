@@ -100,7 +100,13 @@ test('submodule pointer drift is blocked and child commit stages the reviewed pa
   await assert.rejects(r.call('submodule.commitLink',{path:'driver',head:m.head,index:m.index}),/回退/)
   await r.call('submodule.update',{path:'driver'})
   assert.equal(git(sub,'rev-parse','HEAD'),original)
-  await fs.writeFile(path.join(sub,'driver.h'),'v2\n')
+  // Simulate a same-size edit on a filesystem with one-second timestamp precision.
+  const driver=path.join(sub,'driver.h'), stamp=Math.floor(Date.now()/1000)-10
+  git(sub,'config','core.trustctime','false');git(sub,'config','core.checkStat','minimal')
+  await fs.utimes(driver,stamp,stamp)
+  git(sub,'add','--','driver.h')
+  await fs.utimes(path.join(git(sub,'rev-parse','--absolute-git-dir'),'index'),stamp,stamp)
+  await fs.writeFile(driver,'v2\n');await fs.utimes(driver,stamp,stamp)
   await fs.writeFile(path.join(sub,'debug.cfg'),'local only')
   await r.call('repository.open',{repoPath:sub})
   await r.call('changelist.assign',{repoPath:sub,path:'debug.cfg',basketId:'local-debug'})
@@ -109,6 +115,8 @@ test('submodule pointer drift is blocked and child commit stages the reviewed pa
   await r.call('submodule.commitLink',{path:'driver',head:m.head,index:m.index,message:'v2'})
   assert.equal(r.git('rev-parse',':driver'),git(sub,'rev-parse','HEAD'))
   assert.notEqual(r.git('rev-parse',':driver'),original)
+  assert.equal(git(sub,'show','HEAD:driver.h'),'v2')
+  assert.equal(git(sub,'rev-parse',':driver.h'),git(sub,'rev-parse','HEAD:driver.h'))
   assert.equal(git(sub,'status','--porcelain'),'?? debug.cfg')
   assert.doesNotMatch(git(sub,'ls-tree','-r','HEAD'),/debug.cfg/)
   assert.equal(r.git('rev-parse','HEAD:driver'),original)

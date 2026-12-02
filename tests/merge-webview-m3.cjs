@@ -67,6 +67,7 @@ async function main() {
     assert.deepEqual(await grid.locator('pre').allTextContents(),[ours,base,theirs])
     await page.getByRole('button',{name:'语法魔杖',exact:true}).click()
     await page.waitForFunction(s=>document.querySelector('textarea[aria-label="合并结果"]')?.value===s,expected,{timeout:60000})
+    if (process.argv[3]) await page.locator('.lg-merge').screenshot({path:path.resolve(process.argv[3])})
     await page.getByRole('button',{name:'标记解决',exact:true}).click()
     const next=page.getByRole('button',{name:'Continue',exact:true})
     await next.click()

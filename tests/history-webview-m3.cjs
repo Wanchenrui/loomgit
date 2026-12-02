@@ -104,7 +104,8 @@ async function main() {
       deepRow.click()
       await wait(() => document.querySelector('.lg-canvas-title code')?.textContent === selected, 10000)
       if (readCount() !== commits) throw Error('Opening a deep commit discarded the loaded graph')
-      return {commits:readCount(),selected,firstPaintMs,openToHistoryClickMs,openToFirstGraphMs:openToHistoryClickMs+firstPaintMs,
+      return {commits:readCount(),selected,firstPaintMs,userAgent:navigator.userAgent,dpr:devicePixelRatio,
+        viewport:[window.innerWidth,window.innerHeight],capturedAt:new Date().toISOString(),openToHistoryClickMs,openToFirstGraphMs:openToHistoryClickMs+firstPaintMs,
         ...full, streaming, domRows:scroller.querySelectorAll('[data-hash]').length}
     }, {commits,launched})
     measured.sha256 = require('node:crypto').createHash('sha256').update(fs.readFileSync(exe)).digest('hex')

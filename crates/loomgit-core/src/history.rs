@@ -83,9 +83,13 @@ impl Sessions {
         })
     }
 
-    fn sources(&self, repo: &Repository, native: &gix::Repository) -> Result<Sources> {
+    fn sources(
+        &self,
+        repo: &Repository,
+        native: &gix::Repository,
+        stamp: Option<RefStamp>,
+    ) -> Result<Sources> {
         {
-            let stamp = RefStamp::read(repo);
             let mut cache = self.catalog.lock().map_err(|_| "历史引用缓存不可用。")?;
             if let Some(seed) = cache.as_ref() {
                 if stamp.as_ref() == Some(&seed.stamp) {
@@ -376,8 +380,14 @@ impl Cursor {
         {
             (native, sources, Some(dirty))
         } else {
-            let native = repo.native(false)?;
-            let sources = repo.history.sources(repo, &native)?;
+            // Standalone requests verify the live references and configuration independently.
+            let (native, stamp) = std::thread::scope(|scope| -> Result<_> {
+                let refs = scope.spawn(|| RefStamp::read(repo));
+                let native = repo.native(false)?;
+                let stamp = refs.join().map_err(|_| "历史引用读取中断")?;
+                Ok((native, stamp))
+            })?;
+            let sources = repo.history.sources(repo, &native, stamp)?;
             (native, sources, None)
         };
         native.object_cache_size_if_unset(4 * 1024 * 1024);
@@ -722,7 +732,10 @@ mod benchmark {
         let snap = start.elapsed();
         let native = repo.native(false).unwrap();
         let read = start.elapsed();
-        let sources = repo.history.sources(&repo, &native).unwrap();
+        let sources = repo
+            .history
+            .sources(&repo, &native, RefStamp::read(&repo))
+            .unwrap();
         let sources_time = start.elapsed();
         let mut walk =
             walk::ancestors(&native, sources.tips.into_iter().collect(), sources.graph).unwrap();

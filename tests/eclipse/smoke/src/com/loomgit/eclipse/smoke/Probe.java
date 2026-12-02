@@ -230,16 +230,24 @@ public final class Probe implements IStartup {
             until("external C file appeared in CDT model", () -> external.exists() && Boolean.TRUE.equals(translationUnit.invoke(null, external)));
         }
         if (egit) until("LoomGit bridge dispatched IndexChangedEvent to JGit", () -> bridgeEvents.get() > 0);
+        Files.writeString(repo.resolve(".git/info/exclude"), "\nDebug/\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        byte[] objectBytes = {0, (byte)0xca, 12, (byte)0xff};
+        Path object = Files.createDirectories(repo.resolve("Debug")).resolve("main.o");
+        Files.write(object, objectBytes);
+        java.nio.file.attribute.FileTime compiled = Files.getLastModifiedTime(object);
         Path linked = result.resolveSibling("linked-worktree").toAbsolutePath();
         String location = linked.toString().replace('\\','/').replace("'","\\'");
         js("document.querySelector('[data-section=shelves]').click(); return true");
         until("worktree creation form", () -> js("return !!document.querySelector('.lg-assets input[name=revision]:enabled')"));
+        long started = System.nanoTime();
+        long[] windowMs = {0};
         until("create linked worktree", () -> js("const input=document.querySelector('.lg-assets input[name=path]:enabled');if(!input)return false;input.value='"+location+"';input.form.requestSubmit();return true"));
         until("host.openWorktree opened a native window for the linked checkout", () -> ui(() -> {
             for (IWorkbenchWindow opened : PlatformUI.getWorkbench().getWorkbenchWindows()) {
                 if (opened == window || opened.getActivePage() == null || opened.getActivePage().getInput() == null) continue;
                 Path input = opened.getActivePage().getInput().getAdapter(Path.class);
                 if (input != null && Files.isSameFile(input,linked) && Files.isRegularFile(linked.resolve(".git"))) {
+                    windowMs[0] = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
                     opened.close();
                     window.getShell().forceActive();
                     browser.getShell().forceActive();
@@ -248,6 +256,9 @@ public final class Probe implements IStartup {
             }
             return false;
         }));
+        check("Worktree native window opened in " + windowMs[0] + " ms", windowMs[0] >= 0);
+        check("Original Debug/main.o bytes and mtime preserved",
+            java.util.Arrays.equals(objectBytes, Files.readAllBytes(object)) && compiled.equals(Files.getLastModifiedTime(object)));
         Shell overlay = ui(() -> browser.getShell());
         js("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true");
         until("Escape returned editor focus and caret", () -> ui(() -> {

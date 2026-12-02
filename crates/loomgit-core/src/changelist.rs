@@ -271,11 +271,14 @@ impl IndexEdit {
             owned: true,
         };
         if this.dest.exists() {
-            std::io::copy(
-                &mut fs::File::open(&this.dest).map_err(|e| e.to_string())?,
-                &mut file,
-            )
-            .map_err(|e| e.to_string())?;
+            let mut original = fs::File::open(&this.dest).map_err(|e| e.to_string())?;
+            let modified = original
+                .metadata()
+                .and_then(|m| m.modified())
+                .map_err(|e| e.to_string())?;
+            std::io::copy(&mut original, &mut file).map_err(|e| e.to_string())?;
+            // Preserve Git's racy-clean boundary when cloning a live index.
+            file.set_modified(modified).map_err(|e| e.to_string())?;
         } else {
             drop(file);
             repo.git_index(&["read-tree", "--empty"], this.path())?;
@@ -300,6 +303,26 @@ impl Drop for IndexEdit {
 }
 
 type Entry = Option<(String, String)>;
+fn index_entry(repo: &Repository, index: &Path, path: &str) -> R<Entry> {
+    let raw = repo.git_index(
+        &[
+            "--literal-pathspecs",
+            "ls-files",
+            "--stage",
+            "-z",
+            "--",
+            path,
+        ],
+        index,
+    )?;
+    Ok(raw.split('\0').find_map(|row| {
+        let (info, name) = row.split_once('\t')?;
+        let mut fields = info.split_whitespace();
+        let (mode, oid, stage) = (fields.next()?, fields.next()?, fields.next()?);
+        (name == path && stage == "0").then(|| (mode.to_owned(), oid.to_owned()))
+    }))
+}
+
 fn put(repo: &Repository, index: &Path, path: &str, entry: Entry) -> R<()> {
     if let Some((mode, oid)) = entry {
         repo.git_index(
@@ -447,35 +470,19 @@ fn build_indices(
             };
             for path in paths {
                 if staged {
-                    let raw = repo.git(&[
-                        "--literal-pathspecs",
-                        "ls-files",
-                        "--stage",
-                        "-z",
-                        "--",
-                        path,
-                    ])?;
-                    let entry = raw.split_once('\t').and_then(|(prefix, _)| {
-                        let mut fields = prefix.split_whitespace();
-                        Some((fields.next()?.to_owned(), fields.next()?.to_owned()))
-                    });
+                    let entry = index_entry(repo, &repo.git_dir.join("index"), path)?;
                     put(repo, selected, path, entry)?;
                 } else {
-                    for index in [selected, after] {
-                        if fs::symlink_metadata(repo.cwd.join(path)).is_ok()
-                            || !repo
-                                .git_index(
-                                    &["--literal-pathspecs", "ls-files", "-z", "--", path],
-                                    index,
-                                )?
-                                .is_empty()
-                        {
-                            repo.git_index(
-                                &["--literal-pathspecs", "add", "-A", "--", path],
-                                index,
-                            )?;
-                        }
+                    if fs::symlink_metadata(repo.cwd.join(path)).is_ok() {
+                        repo.git_index(
+                            &["--literal-pathspecs", "add", "-A", "--", path],
+                            selected,
+                        )?;
+                    } else {
+                        put(repo, selected, path, None)?;
                     }
+                    // Preserve the selected object if the file changes before installation.
+                    put(repo, after, path, index_entry(repo, selected, path)?)?;
                 }
             }
         }

@@ -81,7 +81,12 @@ fn commit_id(repo: &Repository, revision: &str) -> Result<String> {
 
 fn supports_update_refs(repo: &Repository) -> Result<bool> {
     let (_, help) = repo.git_status(&["rebase", "-h"])?;
-    Ok(help.contains("--update-refs"))
+    Ok(update_refs_option(&help))
+}
+
+fn update_refs_option(help: &str) -> bool {
+    help.split_whitespace()
+        .any(|word| matches!(word, "--update-refs" | "--[no-]update-refs"))
 }
 
 fn preview(repo: &Repository, state: &Value, p: &Value, descendants: bool) -> Result<Plan> {
@@ -426,6 +431,20 @@ fn finish(
     Ok(
         json!({"ok":true,"paused":paused,"message":summary,"recovery":r,"details":details,"snapshot":repo.snapshot()?}),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::update_refs_option;
+
+    #[test]
+    fn recognizes_update_refs_in_both_git_help_formats() {
+        assert!(update_refs_option("    --update-refs    update branches"));
+        assert!(update_refs_option(
+            "    --[no-]update-refs    update branches"
+        ));
+        assert!(!update_refs_option("    --no-fork-point    rebase commits"));
+    }
 }
 
 /// Called under the repository write lease so edits, branch restoration and recovery stay ordered.
