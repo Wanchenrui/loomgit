@@ -1,0 +1,318 @@
+{
+  "test": "tests/desktop-m2.cjs",
+  "platform": "win32-x64",
+  "revision": "24a7ddb9fb25424ed9a035499f35713a0b9de0c7",
+  "installerSha256": "5B34E8112B402BC75EEB215F76BBB8B49FFDB5D02FF7B128A7E04CA7B3EEC2FD",
+  "desktopSha256": "45C5CAF43295E3B968CA39C38D37D78B2956B8019134A431FB83847D4B5D1ACF",
+  "gitVersion": "git version 2.41.0.windows.3",
+  "targetVisibleMs": 2000,
+  "passedTarget": false,
+  "samples": [
+    {
+      "context": "installed desktop, concurrent host regression",
+      "measurement": {
+        "rpc": [
+          {
+            "method": "worktree.add",
+            "startMs": 3.60009765625,
+            "endMs": 11406.2001953125
+          },
+          {
+            "method": "host.openWorktree",
+            "startMs": 11406.60009765625,
+            "endMs": 11535.5
+          },
+          {
+            "method": "repository.snapshot",
+            "startMs": 11535.7001953125,
+            "endMs": 15413.300048828125
+          },
+          {
+            "method": "changelist.list",
+            "startMs": 15417.7001953125,
+            "endMs": 15436.60009765625
+          },
+          {
+            "method": "repository.snapshot",
+            "startMs": 15482.7001953125,
+            "endMs": 19754.2001953125
+          },
+          {
+            "method": "changelist.list",
+            "startMs": 19755.400146484375,
+            "endMs": 19765.5
+          }
+        ],
+        "capturedAt": "2026-12-02T07:03:41.793Z",
+        "sha256": "45c5caf43295e3b968ca39c38d37d78b2956b8019134a431fb83847d4b5d1acf",
+        "gitStartMs": 2271,
+        "gitDurationMs": 9641.898,
+        "gitExitMs": 11373,
+        "webViewTargetMs": 17603.56110000002,
+        "visibleMs": 18237.506800000003,
+        "visibilityMethod": "tauri.isVisible",
+        "repositoryReadyMs": 24343.055900000007,
+        "cachePreserved": true,
+        "childStartup": [
+          {
+            "stage": "entry",
+            "fromEntryMs": 0.007,
+            "fromSubmitMs": 11653.343500000017
+          },
+          {
+            "stage": "tauri-run",
+            "fromEntryMs": 96.265,
+            "fromSubmitMs": 11749.589000000007
+          },
+          {
+            "stage": "webview-created",
+            "fromEntryMs": 5482.288,
+            "fromSubmitMs": 17135.434999999998
+          },
+          {
+            "stage": "navigation-start",
+            "fromEntryMs": 5494.974,
+            "fromSubmitMs": 17148.23510000002
+          },
+          {
+            "stage": "navigation-end",
+            "fromEntryMs": 5544.687,
+            "fromSubmitMs": 17197.779900000023
+          },
+          {
+            "stage": "react-ready",
+            "fromEntryMs": 5952.799,
+            "fromSubmitMs": 17608.85990000001
+          }
+        ]
+      }
+    },
+    {
+      "context": "installed desktop, concurrent host regression",
+      "measurement": {
+        "rpc": [
+          {
+            "method": "worktree.add",
+            "startMs": 8.800048828125,
+            "endMs": 22294.199951171875
+          },
+          {
+            "method": "host.openWorktree",
+            "startMs": 22294.89990234375,
+            "endMs": 22497.60009765625
+          },
+          {
+            "method": "repository.snapshot",
+            "startMs": 22498.10009765625,
+            "endMs": 28457.60009765625
+          },
+          {
+            "method": "changelist.list",
+            "startMs": 28466.300048828125,
+            "endMs": 28492.39990234375
+          },
+          {
+            "method": "repository.snapshot",
+            "startMs": 28467.10009765625,
+            "endMs": 33824.60009765625
+          },
+          {
+            "method": "changelist.list",
+            "startMs": 33827.39990234375,
+            "endMs": 33845.60009765625
+          }
+        ],
+        "capturedAt": "2026-12-02T07:08:12.402Z",
+        "sha256": "45c5caf43295e3b968ca39c38d37d78b2956b8019134a431fb83847d4b5d1acf",
+        "gitStartMs": 3038,
+        "gitDurationMs": 19851.623,
+        "gitExitMs": 22256,
+        "webViewTargetMs": 29934.029299999995,
+        "visibleMs": 31392.975799999986,
+        "visibilityMethod": "tauri.isVisible",
+        "repositoryReadyMs": 39707.71959999998,
+        "cachePreserved": true,
+        "childStartup": [
+          {
+            "stage": "entry",
+            "fromEntryMs": 0.006,
+            "fromSubmitMs": 22687.085699999996
+          },
+          {
+            "stage": "tauri-run",
+            "fromEntryMs": 110.996,
+            "fromSubmitMs": 22797.99039999998
+          },
+          {
+            "stage": "webview-created",
+            "fromEntryMs": 7172.583,
+            "fromSubmitMs": 29860.478599999973
+          },
+          {
+            "stage": "navigation-start",
+            "fromEntryMs": 7193.941,
+            "fromSubmitMs": 29881.30169999998
+          },
+          {
+            "stage": "navigation-end",
+            "fromEntryMs": 7293.365,
+            "fromSubmitMs": 29981.173299999995
+          },
+          {
+            "stage": "react-ready",
+            "fromEntryMs": 8032.329,
+            "fromSubmitMs": 30719.40539999999
+          }
+        ]
+      }
+    },
+    {
+      "context": "installed desktop, dedicated benchmark window",
+      "measurement": {
+        "rpc": [
+          {
+            "method": "worktree.add",
+            "startMs": 4.400146484375,
+            "endMs": 3529.10009765625
+          },
+          {
+            "method": "host.openWorktree",
+            "startMs": 3529.400146484375,
+            "endMs": 3606.199951171875
+          },
+          {
+            "method": "repository.snapshot",
+            "startMs": 3606.5,
+            "endMs": 5315.900146484375
+          },
+          {
+            "method": "changelist.list",
+            "startMs": 5317.300048828125,
+            "endMs": 5326.400146484375
+          }
+        ],
+        "capturedAt": "2026-12-02T07:41:35.240Z",
+        "sha256": "45c5caf43295e3b968ca39c38d37d78b2956b8019134a431fb83847d4b5d1acf",
+        "gitStartMs": 781,
+        "gitDurationMs": 2859.098,
+        "gitExitMs": 3509,
+        "webViewTargetMs": 6010.613299999997,
+        "visibleMs": 6216.6889999999985,
+        "visibilityMethod": "tauri.isVisible",
+        "repositoryReadyMs": 9580.753400000001,
+        "cachePreserved": true,
+        "childStartup": [
+          {
+            "stage": "entry",
+            "fromEntryMs": 0.005,
+            "fromSubmitMs": 3659.2697000000044
+          },
+          {
+            "stage": "tauri-run",
+            "fromEntryMs": 44.662,
+            "fromSubmitMs": 3703.8852999999945
+          },
+          {
+            "stage": "webview-created",
+            "fromEntryMs": 2248.772,
+            "fromSubmitMs": 5907.944699999993
+          },
+          {
+            "stage": "navigation-start",
+            "fromEntryMs": 2262.134,
+            "fromSubmitMs": 5921.398000000001
+          },
+          {
+            "stage": "navigation-end",
+            "fromEntryMs": 2289.761,
+            "fromSubmitMs": 5948.959000000003
+          },
+          {
+            "stage": "react-ready",
+            "fromEntryMs": 2387.624,
+            "fromSubmitMs": 6046.719599999997
+          }
+        ]
+      }
+    },
+    {
+      "context": "installed desktop, dedicated benchmark window",
+      "measurement": {
+        "rpc": [
+          {
+            "method": "worktree.add",
+            "startMs": 3,
+            "endMs": 1263.39990234375
+          },
+          {
+            "method": "host.openWorktree",
+            "startMs": 1264.099853515625,
+            "endMs": 1334.39990234375
+          },
+          {
+            "method": "repository.snapshot",
+            "startMs": 1334.699951171875,
+            "endMs": 2240.89990234375
+          },
+          {
+            "method": "changelist.list",
+            "startMs": 2249.39990234375,
+            "endMs": 2261.5
+          },
+          {
+            "method": "repository.snapshot",
+            "startMs": 2273,
+            "endMs": 3290.39990234375
+          },
+          {
+            "method": "changelist.list",
+            "startMs": 3291.300048828125,
+            "endMs": 3295.800048828125
+          }
+        ],
+        "capturedAt": "2026-12-02T07:42:58.970Z",
+        "sha256": "45c5caf43295e3b968ca39c38d37d78b2956b8019134a431fb83847d4b5d1acf",
+        "gitStartMs": 311,
+        "gitDurationMs": 964.966,
+        "gitExitMs": 1230,
+        "webViewTargetMs": 3164.9579000000012,
+        "visibleMs": 3368.326300000008,
+        "visibilityMethod": "tauri.isVisible",
+        "repositoryReadyMs": 5035.672100000003,
+        "cachePreserved": true,
+        "childStartup": [
+          {
+            "stage": "entry",
+            "fromEntryMs": 0.015,
+            "fromSubmitMs": 1370.203100000006
+          },
+          {
+            "stage": "tauri-run",
+            "fromEntryMs": 28.65,
+            "fromSubmitMs": 1398.2931000000026
+          },
+          {
+            "stage": "webview-created",
+            "fromEntryMs": 1691.596,
+            "fromSubmitMs": 3061.2074000000066
+          },
+          {
+            "stage": "navigation-start",
+            "fromEntryMs": 1704.471,
+            "fromSubmitMs": 3074.030300000006
+          },
+          {
+            "stage": "navigation-end",
+            "fromEntryMs": 1733.543,
+            "fromSubmitMs": 3103.110900000007
+          },
+          {
+            "stage": "react-ready",
+            "fromEntryMs": 1880.058,
+            "fromSubmitMs": 3249.72340000001
+          }
+        ]
+      }
+    }
+  ]
+}

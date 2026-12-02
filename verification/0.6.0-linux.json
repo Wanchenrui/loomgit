@@ -1,0 +1,477 @@
+{
+  "release": "0.6.0",
+  "revision": "24a7ddb9fb25424ed9a035499f35713a0b9de0c7",
+  "verifiedAt": "2026-12-02T06:58:19.134222+00:00",
+  "environment": {
+    "kernel": "Linux 6.12.115-0-virt x86_64",
+    "distribution": "Alpine 3.21",
+    "virtualization": "QEMU 9.2.0, Windows Hypervisor Platform, 4 virtual CPUs",
+    "node": "22.23.5",
+    "git": "2.47.3",
+    "gitLfs": "3.6.0",
+    "jre": "OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS)"
+  },
+  "daemon": {
+    "sha256": "E3601D516DAD2D1FC95B3C967EAC900AF8792A9564FDD1313AD0D43F9F65CFE7",
+    "bytes": 7965248
+  },
+  "node": {
+    "suites": [
+      {
+        "suite": "Original Electron and updater",
+        "tests": 16,
+        "passed": 16,
+        "failed": 0,
+        "skipped": 0,
+        "durationMs": 12557.503661
+      },
+      {
+        "suite": "M1 replay via daemon",
+        "tests": 10,
+        "passed": 10,
+        "failed": 0,
+        "skipped": 0,
+        "durationMs": 11718.110797
+      },
+      {
+        "suite": "M2 daemon, native and legacy migration",
+        "tests": 10,
+        "passed": 10,
+        "failed": 0,
+        "skipped": 0,
+        "durationMs": 6460.361546
+      },
+      {
+        "suite": "M3 asset services, merge and rebase",
+        "tests": 14,
+        "passed": 14,
+        "failed": 0,
+        "skipped": 0,
+        "durationMs": 9553.582073
+      },
+      {
+        "suite": "M2 plan parity",
+        "tests": 2,
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "durationMs": 163.982175
+      }
+    ],
+    "passed": 52,
+    "watcherStatusMs": 141.36,
+    "watcherHeadMs": 130.66,
+    "submoduleSameTimestampRepetitions": 4
+  },
+  "history": {
+    "commits": 100055,
+    "remoteBranches": 55,
+    "pages": 401,
+    "openSnapshotMs": 18.36085699999967,
+    "first250Ms": 12.593957999999475,
+    "snapshotFirst250Ms": 10.907204000001002,
+    "focusedFirst250Ms": 9.479159000000436,
+    "snapshotFocusedFirst250Ms": 8.789348000000246,
+    "openToFirst250Ms": 30.954814999999144,
+    "allPagesAndSearchMs": 15672.518242999999,
+    "hiddenRemoteBranches": 53,
+    "capturedAt": "2026-12-02T06:52:05.729Z",
+    "platform": "linux",
+    "arch": "x64",
+    "externalWatcher": true,
+    "sha256": "e3601d516dad2d1fc95b3c967eac900af8792a9564fdd1313ad0d43f9f65cfe7"
+  },
+  "rust": {
+    "binaries": [
+      {
+        "binary": "changelist-e89297706e61c516",
+        "sha256": "66A9F65CFD52451DDEE3091A2B84608CED7FAB27DF207C695737EAF208778038",
+        "passed": 4,
+        "failed": 0,
+        "initiallyIgnored": 0
+      },
+      {
+        "binary": "history-23ad905094423e3c",
+        "sha256": "C21F3AB2F3D7589D9C3A1EC66136AD7CB7B49680DE1FF4A6865E33DA10C997E5",
+        "passed": 1,
+        "failed": 0,
+        "initiallyIgnored": 0
+      },
+      {
+        "binary": "loomgit_core-6c6efc9b92341f77",
+        "sha256": "643ABADEDBC416DFFA61FBB27372B9C230663E0EFAAA6AA475C5D0DB6FA26C65",
+        "passed": 8,
+        "failed": 0,
+        "initiallyIgnored": 1
+      },
+      {
+        "binary": "loomgit_daemon-622e7bbc5b93fbb2",
+        "sha256": "EF1C670799972472D1C4DC8C96A37C9DC385FC8D966A32FFFFCC616D30436E12",
+        "passed": 0,
+        "failed": 0,
+        "initiallyIgnored": 0
+      },
+      {
+        "binary": "loomgit_daemon-ee6395534a1d3626",
+        "sha256": "9AF699E293F7A5CA140E455771102AC0A8402251805DD3990B8A50F42014AD36",
+        "passed": 1,
+        "failed": 0,
+        "initiallyIgnored": 0
+      },
+      {
+        "binary": "loomgit_patch-37cd5b8f3a189ff8",
+        "sha256": "EF1C670799972472D1C4DC8C96A37C9DC385FC8D966A32FFFFCC616D30436E12",
+        "passed": 0,
+        "failed": 0,
+        "initiallyIgnored": 0
+      },
+      {
+        "binary": "loomgit_protocol-1e0d6bbe4b799b5b",
+        "sha256": "F431E62DA19CF0CB2794D8EBF4C8D755D7E92F743BE36BB8FD8289C5DEF6F842",
+        "passed": 1,
+        "failed": 0,
+        "initiallyIgnored": 0
+      },
+      {
+        "binary": "merge-6c8253c5b290a89b",
+        "sha256": "0B96CF54AF73D677BA611AE8123114CC750BE3F03A56947456A09582A4A78BFD",
+        "passed": 4,
+        "failed": 0,
+        "initiallyIgnored": 0
+      },
+      {
+        "binary": "merge-f278d2e68eed3408",
+        "sha256": "6EE0488761F8DB8C5D9DC50A4C5CF3A0113116C82EC3F22922AC99063D2F63C1",
+        "passed": 6,
+        "failed": 0,
+        "initiallyIgnored": 0
+      },
+      {
+        "binary": "patch-0c65f63bdae99345",
+        "sha256": "48D26C83FEB945B935809CD778F7A0CD5D1D6D910CA67A4CFCFA05C970BC3D5F",
+        "passed": 6,
+        "failed": 0,
+        "initiallyIgnored": 0
+      },
+      {
+        "binary": "repository-ec7ecbb19627efef",
+        "sha256": "2E99C299FC2EDC96BD04E7AB3D0D8891F3CFA6892C14512D0473D3F00D99C7B1",
+        "passed": 9,
+        "failed": 0,
+        "initiallyIgnored": 0
+      },
+      {
+        "binary": "stdio-1be9d77755c10f96",
+        "sha256": "751677CE79720BCFE312867812B33DEA1146732A2CD0632A516AABA5D6E879DC",
+        "passed": 2,
+        "failed": 0,
+        "initiallyIgnored": 0
+      },
+      {
+        "binary": "websocket-1428c7d25ed27892",
+        "sha256": "4CF693311BD696A2E6351210F5330DDC728DC3F7BBF5F0EE8756EA6D2431C10A",
+        "passed": 1,
+        "failed": 0,
+        "initiallyIgnored": 0
+      }
+    ],
+    "passedIncludingHistoryProbe": 44,
+    "historyProbe": "open=409.544µs snapshot=3.880171ms native=25.49µs catalog=37.987µs graph=40.675µs new_query=276.118µs rows=3.129ms pinned_setup_and_rows=2.759339ms preview=64"
+  },
+  "eclipseP2": {
+    "host": "Eclipse Platform 4.32",
+    "profile": "SDKProfile",
+    "iu": "com.loomgit.eclipse.feature.feature.group/0.6.0",
+    "packageSha256": "4DC79C4B6E7D024798E031AAE464428C1CA17282929A9C43DEE01FBA4FA716C1",
+    "installMs": 4689,
+    "installedPath": "plugins/com.loomgit.eclipse.core_0.6.0/bin/linux-x86_64/loomgit-daemon",
+    "installedMode": "755",
+    "installedSha256": "E3601D516DAD2D1FC95B3C967EAC900AF8792A9564FDD1313AD0D43F9F65CFE7",
+    "version": "loomgit-daemon 0.6.0"
+  },
+  "diffBenchmark": {
+    "fixtureLines": 160,
+    "measurements": 200,
+    "under15Ms": 200,
+    "maximumMs": 2.159,
+    "p95Ms": 1.311,
+    "rounds": [
+      {
+        "worktreeEol": "LF",
+        "unmodified": {
+          "n": 25,
+          "p50": 0.75,
+          "p95": 1.335,
+          "max": 1.561,
+          "samples": [
+            0.47,
+            0.496,
+            0.564,
+            0.603,
+            0.626,
+            0.637,
+            0.647,
+            0.659,
+            0.659,
+            0.714,
+            0.734,
+            0.735,
+            0.75,
+            0.754,
+            0.762,
+            0.774,
+            0.784,
+            0.829,
+            0.837,
+            0.975,
+            0.989,
+            0.998,
+            1.156,
+            1.335,
+            1.561
+          ]
+        },
+        "rewritten": {
+          "n": 25,
+          "p50": 0.812,
+          "p95": 1.084,
+          "max": 1.094,
+          "samples": [
+            0.55,
+            0.601,
+            0.615,
+            0.619,
+            0.633,
+            0.67,
+            0.71,
+            0.747,
+            0.751,
+            0.764,
+            0.774,
+            0.811,
+            0.812,
+            0.828,
+            0.837,
+            0.855,
+            0.866,
+            0.893,
+            0.901,
+            0.915,
+            0.936,
+            0.966,
+            1.038,
+            1.084,
+            1.094
+          ]
+        }
+      },
+      {
+        "worktreeEol": "LF",
+        "unmodified": {
+          "n": 25,
+          "p50": 0.635,
+          "p95": 0.809,
+          "max": 0.877,
+          "samples": [
+            0.428,
+            0.439,
+            0.45,
+            0.45,
+            0.463,
+            0.466,
+            0.47,
+            0.519,
+            0.529,
+            0.533,
+            0.568,
+            0.597,
+            0.635,
+            0.64,
+            0.645,
+            0.657,
+            0.663,
+            0.678,
+            0.698,
+            0.711,
+            0.711,
+            0.732,
+            0.742,
+            0.809,
+            0.877
+          ]
+        },
+        "rewritten": {
+          "n": 25,
+          "p50": 0.588,
+          "p95": 0.86,
+          "max": 0.924,
+          "samples": [
+            0.409,
+            0.425,
+            0.486,
+            0.495,
+            0.505,
+            0.523,
+            0.524,
+            0.535,
+            0.536,
+            0.57,
+            0.58,
+            0.586,
+            0.588,
+            0.606,
+            0.635,
+            0.656,
+            0.674,
+            0.681,
+            0.696,
+            0.699,
+            0.714,
+            0.738,
+            0.793,
+            0.86,
+            0.924
+          ]
+        }
+      },
+      {
+        "worktreeEol": "LF",
+        "unmodified": {
+          "n": 25,
+          "p50": 0.737,
+          "p95": 0.888,
+          "max": 0.896,
+          "samples": [
+            0.462,
+            0.475,
+            0.496,
+            0.511,
+            0.538,
+            0.569,
+            0.586,
+            0.62,
+            0.662,
+            0.664,
+            0.719,
+            0.733,
+            0.737,
+            0.745,
+            0.766,
+            0.774,
+            0.775,
+            0.789,
+            0.831,
+            0.839,
+            0.845,
+            0.882,
+            0.883,
+            0.888,
+            0.896
+          ]
+        },
+        "rewritten": {
+          "n": 25,
+          "p50": 0.66,
+          "p95": 0.862,
+          "max": 0.946,
+          "samples": [
+            0.469,
+            0.488,
+            0.5,
+            0.508,
+            0.542,
+            0.555,
+            0.564,
+            0.568,
+            0.573,
+            0.575,
+            0.601,
+            0.639,
+            0.66,
+            0.665,
+            0.668,
+            0.709,
+            0.728,
+            0.728,
+            0.736,
+            0.776,
+            0.787,
+            0.825,
+            0.833,
+            0.862,
+            0.946
+          ]
+        }
+      },
+      {
+        "worktreeEol": "CRLF",
+        "unmodified": {
+          "n": 25,
+          "p50": 1.008,
+          "p95": 1.561,
+          "max": 2.159,
+          "samples": [
+            0.597,
+            0.621,
+            0.636,
+            0.683,
+            0.75,
+            0.754,
+            0.778,
+            0.796,
+            0.821,
+            0.828,
+            0.859,
+            0.907,
+            1.008,
+            1.012,
+            1.042,
+            1.048,
+            1.093,
+            1.12,
+            1.126,
+            1.167,
+            1.217,
+            1.311,
+            1.32,
+            1.561,
+            2.159
+          ]
+        },
+        "rewritten": {
+          "n": 25,
+          "p50": 0.786,
+          "p95": 1.525,
+          "max": 1.606,
+          "samples": [
+            0.578,
+            0.592,
+            0.605,
+            0.633,
+            0.641,
+            0.665,
+            0.689,
+            0.707,
+            0.722,
+            0.752,
+            0.755,
+            0.76,
+            0.786,
+            0.832,
+            0.879,
+            0.905,
+            1.051,
+            1.069,
+            1.085,
+            1.123,
+            1.359,
+            1.459,
+            1.488,
+            1.525,
+            1.606
+          ]
+        }
+      }
+    ]
+  }
+}

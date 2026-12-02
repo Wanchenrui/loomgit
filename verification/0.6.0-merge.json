@@ -1,0 +1,54 @@
+{
+  "release": "0.6.0",
+  "revision": "24a7ddb9fb25424ed9a035499f35713a0b9de0c7",
+  "verifiedAt": "2026-12-02T07:15:29.998028+00:00",
+  "platform": "Windows x64",
+  "daemon": {
+    "name": "loomgit-daemon.exe",
+    "bytes": 7490560,
+    "sha256": "AFD302F95CD5607F5F186F6DC755CCA2800C8F0CFE2A243109F8DEA5D199CBC8"
+  },
+  "installer": {
+    "name": "LoomGit_0.6.0_x64-setup.exe",
+    "bytes": 4442040,
+    "sha256": "5B34E8112B402BC75EEB215F76BBB8B49FFDB5D02FF7B128A7E04CA7B3EEC2FD"
+  },
+  "installedDesktop": {
+    "name": "loomgit-desktop.exe",
+    "bytes": 12013056,
+    "sha256": "45C5CAF43295E3B968CA39C38D37D78B2956B8019134A431FB83847D4B5D1ACF"
+  },
+  "stdio": {
+    "entryPoint": "tests/merge-m3.test.cjs",
+    "tests": 1,
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 141026.7665,
+    "coverage": [
+      "rerere reuse",
+      "index and result bytes",
+      "unresolved marker rejection",
+      "interrupted merge rollback"
+    ]
+  },
+  "webView2": {
+    "entryPoint": "tests/merge-webview-m3.cjs",
+    "splitPaneOrder": [
+      "Ours",
+      "Base",
+      "Theirs",
+      "Result"
+    ],
+    "panes": 4,
+    "source": "app.ts",
+    "result": "matched HEAD bytes",
+    "trash": "matched original conflict blob",
+    "sequencer": "continued",
+    "screenshot": {
+      "name": "0.6.0-merge.png",
+      "bytes": 23938,
+      "sha256": "5718522182F00E10ED10B15A3E7CF8A2C63A474CBA491E85FB9210EE1AAF5085"
+    }
+  }
+}

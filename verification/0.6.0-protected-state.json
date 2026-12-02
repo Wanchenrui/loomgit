@@ -1,0 +1,96 @@
+{
+  "date": "2026-12-02",
+  "host": "VS Code 1.148.0 (Code.exe as parent of the packaged daemon)",
+  "repositoryDrive": "D",
+  "tested": [
+    "LOOMGIT_STATE_DIR selected a fresh recent-repository state directory on either drive (C or D).",
+    "TEMP and TMP varied independently between the C and D drives."
+  ],
+  "method": "repository.open",
+  "daemonSha256": {
+    "v050": "953C0984E85BEB51423DC497925CD8521D94E289D9C4EF770BC49C3F5116C1FF",
+    "v060": "AFD302F95CD5607F5F186F6DC755CCA2800C8F0CFE2A243109F8DEA5D199CBC8"
+  },
+  "results": [
+    {
+      "version": "0.5.0",
+      "tempDrive": "C",
+      "stateDrive": "C",
+      "ok": true,
+      "entries": [
+        "recent.json",
+        "recent.lock"
+      ]
+    },
+    {
+      "version": "0.5.0",
+      "tempDrive": "C",
+      "stateDrive": "D",
+      "ok": false,
+      "error": "failed to persist temporary file: 系统无法将文件移到不同的磁盘驱动器。 (os error 17)",
+      "entries": [
+        "recent.lock"
+      ]
+    },
+    {
+      "version": "0.5.0",
+      "tempDrive": "D",
+      "stateDrive": "C",
+      "ok": true,
+      "entries": [
+        "recent.json",
+        "recent.lock"
+      ]
+    },
+    {
+      "version": "0.5.0",
+      "tempDrive": "D",
+      "stateDrive": "D",
+      "ok": false,
+      "error": "failed to persist temporary file: 系统无法将文件移到不同的磁盘驱动器。 (os error 17)",
+      "entries": [
+        "recent.lock"
+      ]
+    },
+    {
+      "version": "0.6.0",
+      "tempDrive": "C",
+      "stateDrive": "C",
+      "ok": true,
+      "entries": [
+        "recent.json",
+        "recent.lock"
+      ]
+    },
+    {
+      "version": "0.6.0",
+      "tempDrive": "C",
+      "stateDrive": "D",
+      "ok": false,
+      "error": "failed to persist temporary file: 系统无法将文件移到不同的磁盘驱动器。 (os error 17)",
+      "entries": [
+        "recent.lock"
+      ]
+    },
+    {
+      "version": "0.6.0",
+      "tempDrive": "D",
+      "stateDrive": "C",
+      "ok": true,
+      "entries": [
+        "recent.json",
+        "recent.lock"
+      ]
+    },
+    {
+      "version": "0.6.0",
+      "tempDrive": "D",
+      "stateDrive": "D",
+      "ok": false,
+      "error": "failed to persist temporary file: 系统无法将文件移到不同的磁盘驱动器。 (os error 17)",
+      "entries": [
+        "recent.lock"
+      ]
+    }
+  ]
+}

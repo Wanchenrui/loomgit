@@ -1,0 +1,10 @@
+{
+  "test": "tests/rebase-web.cjs",
+  "status": "passed",
+  "capturedAt": "2026-12-02T06:57:48.1047470Z",
+  "daemonSha256": "afd302f95cd5607f5f186f6dc755cca2800c8f0cfe2a243109f8dea5d199cbc8",
+  "vsixSha256": "d999b01ad9da54d9c77d57d98ec3f56bb4718aa2e771edb794cf1b4c6a856d0b",
+  "screenshot": "0.6.0-rebase.png",
+  "screenshotSha256": "49703bafdc6213ac8194355f682e9cc67843a887842dacfe19f633e52574f744",
+  "result": "PASS rendered host, drag reorder, reword, squash, --update-refs, four-branch UI rollback"
+}

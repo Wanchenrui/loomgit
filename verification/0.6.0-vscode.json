@@ -1,0 +1,52 @@
+{
+  "archive": "loomgit-vscode-0.6.0.vsix",
+  "sha256": "D999B01AD9DA54D9C77D57D98EC3F56BB4718AA2E771EDB794CF1B4C6A856D0B",
+  "daemonSha256": "AFD302F95CD5607F5F186F6DC755CCA2800C8F0CFE2A243109F8DEA5D199CBC8",
+  "date": "2026-12-02",
+  "host": "D:/other/Microsoft VS Code/Code.exe",
+  "command": "node tests/vscode-smoke.cjs <Code.exe> <VSIX> standalone|builtin",
+  "results": [
+    {
+      "mode": "standalone",
+      "installed": true,
+      "scmView": true,
+      "nativeWindowMs": 5834,
+      "electronCreatedMs": 4785,
+      "electronShownMs": 4803,
+      "openWorktreeMs": 20557,
+      "cachePreserved": true,
+      "shortcut": "Alt+G",
+      "handshake": true,
+      "staged": 1,
+      "multilineCommit": true,
+      "externalRefresh": true,
+      "focusRestored": "Ln 2, Col 3",
+      "cli": {
+        "electronCreatedMs": 3436,
+        "electronShownMs": 3458
+      },
+      "version": "1.148.0"
+    },
+    {
+      "mode": "builtin",
+      "installed": true,
+      "scmView": true,
+      "nativeWindowMs": 6190,
+      "electronCreatedMs": 5010,
+      "electronShownMs": 5020,
+      "openWorktreeMs": 29901,
+      "cachePreserved": true,
+      "shortcut": "Alt+G",
+      "handshake": true,
+      "staged": 1,
+      "multilineCommit": true,
+      "externalRefresh": true,
+      "focusRestored": "Ln 2, Col 3",
+      "cli": {
+        "electronCreatedMs": 10381,
+        "electronShownMs": 10406
+      },
+      "version": "1.148.0"
+    }
+  ]
+}

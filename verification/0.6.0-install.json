@@ -1,0 +1,45 @@
+{
+  "initialVersion": "0.4.1",
+  "beforeFinalInstall": "0.6.0",
+  "previousDesktopSha256": "83A4796604A97190BC6EDF86846E2C0081D7685F0F3F491812D220E02573F856",
+  "after": "0.6.0",
+  "installLocation": "C:\\Users\\MWSX0003\\AppData\\Local\\LoomGit",
+  "uninstallEntry": "C:\\Users\\MWSX0003\\AppData\\Local\\LoomGit\\uninstall.exe",
+  "uninstallExists": true,
+  "desktopSha256": "45C5CAF43295E3B968CA39C38D37D78B2956B8019134A431FB83847D4B5D1ACF",
+  "installerSha256": "5B34E8112B402BC75EEB215F76BBB8B49FFDB5D02FF7B128A7E04CA7B3EEC2FD",
+  "exitCode": 0,
+  "elapsedMs": 3139.0,
+  "thirdPartyLicense": true,
+  "revision": "24a7ddb9fb25424ed9a035499f35713a0b9de0c7",
+  "checks": [
+    "PASS desktop split stage and worktree window, new WebView in 29934.0 ms",
+    "PASS desktop CLI repository, selected line, multiline commit, discard, trash restore, CRLF and no final newline"
+  ],
+  "runs": [
+    {
+      "context": "installed desktop, concurrent host regression",
+      "visibleMs": 18237.506800000003,
+      "repositoryReadyMs": 24343.055900000007,
+      "cachePreserved": true
+    },
+    {
+      "context": "installed desktop, concurrent host regression",
+      "visibleMs": 31392.975799999986,
+      "repositoryReadyMs": 39707.71959999998,
+      "cachePreserved": true
+    },
+    {
+      "context": "installed desktop, dedicated benchmark window",
+      "visibleMs": 6216.6889999999985,
+      "repositoryReadyMs": 9580.753400000001,
+      "cachePreserved": true
+    },
+    {
+      "context": "installed desktop, dedicated benchmark window",
+      "visibleMs": 3368.326300000008,
+      "repositoryReadyMs": 5035.672100000003,
+      "cachePreserved": true
+    }
+  ]
+}

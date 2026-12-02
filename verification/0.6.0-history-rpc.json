@@ -1,0 +1,18 @@
+{
+  "commits": 100055,
+  "remoteBranches": 55,
+  "pages": 401,
+  "openSnapshotMs": 1861.8811999999998,
+  "first250Ms": 28.527200000000448,
+  "snapshotFirst250Ms": 5.281600000000253,
+  "focusedFirst250Ms": 15.992699999998877,
+  "snapshotFocusedFirst250Ms": 5.297499999998763,
+  "openToFirst250Ms": 1890.4084000000003,
+  "allPagesAndSearchMs": 16836.7319,
+  "hiddenRemoteBranches": 53,
+  "capturedAt": "2026-12-02T07:43:39.576Z",
+  "platform": "win32",
+  "arch": "x64",
+  "externalWatcher": true,
+  "sha256": "afd302f95cd5607f5f186f6dc755cca2800c8f0cfe2a243109f8dea5d199cbc8"
+}

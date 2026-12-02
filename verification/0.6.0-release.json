@@ -1,0 +1,31 @@
+{
+  "version": "0.6.0",
+  "assets": {
+    "loomgit-daemon.exe": {
+      "bytes": 7490560,
+      "sha256": "afd302f95cd5607f5f186f6dc755cca2800c8f0cfe2a243109f8dea5d199cbc8"
+    },
+    "LoomGit_0.6.0_x64-setup.exe": {
+      "bytes": 4442040,
+      "sha256": "5b34e8112b402bc75eeb215f76bbb8b49ffdb5d02ff7b128a7e04ca7b3eec2fd"
+    },
+    "loomgit-vscode-0.6.0.vsix": {
+      "bytes": 4060081,
+      "sha256": "d999b01ad9da54d9c77d57d98ec3f56bb4718aa2e771edb794cf1b4c6a856d0b"
+    },
+    "loomgit-eclipse-p2-0.6.0.zip": {
+      "bytes": 7952497,
+      "sha256": "4dc79c4b6e7d024798e031aae464428c1ca17282929a9c43dee01fba4fa716c1"
+    }
+  },
+  "p2LinuxDaemon": {
+    "bytes": 7965248,
+    "sha256": "e3601d516dad2d1fc95b3c967eac900af8792a9564fdd1313ad0d43f9f65cfe7"
+  },
+  "p2ClassMajor": 55,
+  "classCounts": {
+    "core": 4,
+    "ui": 13,
+    "egit.bridge": 1
+  }
+}

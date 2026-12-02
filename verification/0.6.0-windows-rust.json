@@ -1,0 +1,201 @@
+{
+  "release": "0.6.0",
+  "revision": "24a7ddb9fb25424ed9a035499f35713a0b9de0c7",
+  "verifiedAt": "2026-12-02T07:46:02.650673+00:00",
+  "platform": "Windows x64",
+  "daemonSha256": "AFD302F95CD5607F5F186F6DC755CCA2800C8F0CFE2A243109F8DEA5D199CBC8",
+  "profile": "release",
+  "command": "cargo test --release --locked --no-fail-fast",
+  "initialWorkspacePasses": 43,
+  "totalPassed": 44,
+  "totalFailed": 0,
+  "outstandingSkipped": 0,
+  "binaries": [
+    {
+      "crate": "loomgit-core",
+      "target": "unittests src/lib.rs",
+      "binary": "loomgit_core-1e129b8e3579cdeb.exe",
+      "sha256": "F9B7BC009BDE6C1AD5263FC302EE13927C8650A6BBDC2AD2F4E3938953FC86D0",
+      "names": [
+        "rebase::tests::recognizes_update_refs_in_both_git_help_formats",
+        "repository::process::tests::process_helper",
+        "plan::tests::validates_refs_and_limits_before_git_is_called",
+        "remote::tests::accepts_public_https_ssh_and_scp_addresses",
+        "remote::tests::rejects_embedded_credentials_queries_fragments_and_missing_paths",
+        "plan::tests::preserves_reviewed_argv_and_redacts_credentials",
+        "repository::process::tests::timeout_reclaims_pipes_inherited_by_a_descendant",
+        "patch::bytes::tests::divergent_views_use_verified_git_text_and_reject_opaque_content"
+      ],
+      "initiallyIgnored": [
+        "history::benchmark::first_page_phases"
+      ]
+    },
+    {
+      "crate": "loomgit-core",
+      "target": "tests/changelist.rs",
+      "binary": "changelist-79040dbfe33c6862.exe",
+      "sha256": "3A3E7EC317F59C5A84F89BB885818FF5B38B423A6681910523208B3C3F4A7135",
+      "names": [
+        "amend_keeps_a_backup_and_hooks_emit_progress",
+        "basket_stage_and_stash_leave_other_files_in_place",
+        "separate_hunks_of_one_file_can_be_committed_to_different_baskets",
+        "locked_staged_and_worktree_content_survive_both_commit_modes"
+      ],
+      "initiallyIgnored": []
+    },
+    {
+      "crate": "loomgit-core",
+      "target": "tests/history.rs",
+      "binary": "history-ad113213c1a87833.exe",
+      "sha256": "2432F616E9120309E558EA25BCEAB090AAD767BBCE4F682A25C6983576A32178",
+      "names": [
+        "cursor_pins_tips_and_new_queries_see_external_refs"
+      ],
+      "initiallyIgnored": []
+    },
+    {
+      "crate": "loomgit-core",
+      "target": "tests/merge.rs",
+      "binary": "merge-b126a942ebfd753c.exe",
+      "sha256": "08FF07CC372F62D6E9BCE3F992256239FDB58E753A720E0189519124ECB540F5",
+      "names": [
+        "partial_preview_keeps_only_the_real_worktree_marker",
+        "true_conflict_remains_and_abort_restores_original_head",
+        "all_seven_unmerged_stage_combinations_are_inspectable_and_resolvable",
+        "syntax_preview_resolve_trash_and_continue"
+      ],
+      "initiallyIgnored": []
+    },
+    {
+      "crate": "loomgit-core",
+      "target": "tests/patch.rs",
+      "binary": "patch-16d07a2d17f12076.exe",
+      "sha256": "75FDB689344EEC2B8FE33164B63156896BA3447E66AF9F475BA14E501ABAA49B",
+      "names": [
+        "history_decodes_legacy_source_files_independently",
+        "unified_patch_and_expired_ref_gc",
+        "declared_encoding_respects_git_index_and_raw_worktree_context",
+        "untracked_binary_clean_and_restore",
+        "vendor_discard_restore_and_reselect_verified_by_git",
+        "raw_line_stage_unstage_discard_and_trash_roundtrip"
+      ],
+      "initiallyIgnored": []
+    },
+    {
+      "crate": "loomgit-core",
+      "target": "tests/repository.rs",
+      "binary": "repository-42327547362fe8c6.exe",
+      "sha256": "81EC2A4472EABCDED05AE39BA5F64C979CD11FB2776D002DCC2AC02EBFFFAFF1",
+      "names": [
+        "common_dir_serializes_writes_but_allows_reads_and_yields_to_git_locks",
+        "linked_worktree_has_its_own_index_and_shares_the_transaction_lease",
+        "snapshot_respects_worktree_and_sha256_history",
+        "repeated_preview_observes_editor_index_and_attribute_changes",
+        "tracked_diff_uses_index_even_while_fetch_holds_writer",
+        "readers_and_preflight_agree_on_clean_filtered_files",
+        "windows_line_endings_and_eol_attributes_match_git",
+        "unborn_chinese_literal_path_and_staged_content",
+        "config_includes_refresh_on_creation_rewrite_and_branch_switch"
+      ],
+      "initiallyIgnored": []
+    },
+    {
+      "crate": "loomgit-daemon",
+      "target": "unittests src/lib.rs",
+      "binary": "loomgit_daemon-fb67360eaf04c5e8.exe",
+      "sha256": "9D70A90F5088F87541DFFAA040C2C5FE56336275F22F3F98D1A502C67EA6B751",
+      "names": [
+        "tests::validates_remote_addresses_without_a_repository"
+      ],
+      "initiallyIgnored": []
+    },
+    {
+      "crate": "loomgit-daemon",
+      "target": "unittests src/main.rs",
+      "binary": "loomgit_daemon-517f75b2810ae8a9.exe",
+      "sha256": "7AB164BFFD00207E93EB6AFE465ABA166AECC827CDF152485CA4830EDEA84630",
+      "names": [],
+      "initiallyIgnored": []
+    },
+    {
+      "crate": "loomgit-daemon",
+      "target": "tests/stdio.rs",
+      "binary": "stdio-df3d00ff3ee3f545.exe",
+      "sha256": "EDDA69844994F8B976F8B0C1AC31779AAC26D2D1C5B7C8DD315CC697A2675C23",
+      "names": [
+        "broken_stdout_fails_with_stdin_still_open",
+        "stdio_correlates_responses_and_drains_on_eof"
+      ],
+      "initiallyIgnored": []
+    },
+    {
+      "crate": "loomgit-daemon",
+      "target": "tests/websocket.rs",
+      "binary": "websocket-c0ea7c36e62fc5e3.exe",
+      "sha256": "96745BE35DFC6DA13CBBEAE128357A67D3B84753C856B4B51B417AF267C8254F",
+      "names": [
+        "encrypted_session_checks_origin_bearer_and_allows_one_upgrade"
+      ],
+      "initiallyIgnored": []
+    },
+    {
+      "crate": "loomgit-patch",
+      "target": "unittests src/lib.rs",
+      "binary": "loomgit_patch-e29dbfc63522c347.exe",
+      "sha256": "84F9FA9C83A39444AAF9F169C3205627DE836026D034FA3D30251EE86B6C6F48",
+      "names": [],
+      "initiallyIgnored": []
+    },
+    {
+      "crate": "loomgit-patch",
+      "target": "tests/merge.rs",
+      "binary": "merge-8ad035631549960e.exe",
+      "sha256": "BA3E76BA5E5EE909B65987F14699D368521D3E49B893781364F760986B578F04",
+      "names": [
+        "java_merges_sibling_methods_and_imports",
+        "c_keeps_original_encoded_comment_bytes_and_joins_includes",
+        "typescript_rejects_overlap_and_syntax_damage",
+        "ambiguous_bindings_side_effect_imports_and_conflicting_orders_stay_manual",
+        "structured_container_members_merge_without_touching_separators",
+        "add_delete_and_remaining_language_parsers"
+      ],
+      "initiallyIgnored": []
+    },
+    {
+      "crate": "loomgit-protocol",
+      "target": "unittests src/lib.rs",
+      "binary": "loomgit_protocol-ef94db1f4a3e61aa.exe",
+      "sha256": "ECE50AF50ED07B8D3826682AF85241FB0D2A25415A52EDE350D2CB92E9E86634",
+      "names": [
+        "tests::handles_notifications_ids_errors_and_batches"
+      ],
+      "initiallyIgnored": []
+    }
+  ],
+  "historyProbe": {
+    "test": "history::benchmark::first_page_phases",
+    "fixtureCommits": 100055,
+    "passed": true
+  },
+  "packageReplays": [
+    {
+      "crate": "loomgit-patch",
+      "target": "tests/merge.rs",
+      "binary": "merge-f180858adfc77965.exe",
+      "passed": 6,
+      "log": "windows-rust-rerun-patch-merge.log",
+      "requiredToCompleteWorkspace": false
+    }
+  ],
+  "rustdoc": {
+    "command": "cargo test --release --locked --workspace --doc",
+    "initialAttempt": "Missing build-cache dependencies",
+    "rebuildPassed": true,
+    "targets": {
+      "loomgit_core": "passed",
+      "loomgit_daemon": "passed",
+      "loomgit_patch": "passed",
+      "loomgit_protocol": "passed"
+    }
+  }
+}

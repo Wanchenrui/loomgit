@@ -17,6 +17,10 @@ $run = [IO.Path]::GetFullPath($RunDirectory)
 $repo = Join-Path $run 'workspace\probe'
 $classes = Join-Path $run 'classes'
 New-Item -ItemType Directory -Force $repo,$classes | Out-Null
+# Fresh vendor workspaces may start with an interactive welcome page before the probe activates.
+$uiPrefs = Join-Path $run 'workspace\.metadata\.plugins\org.eclipse.core.runtime\.settings'
+New-Item -ItemType Directory -Force $uiPrefs | Out-Null
+[IO.File]::WriteAllLines((Join-Path $uiPrefs 'org.eclipse.ui.prefs'), @('eclipse.preferences.version=1','showIntro=false'), [Text.UTF8Encoding]::new($false))
 $probe = Join-Path $PSScriptRoot 'smoke'
 $bundleIds = @('org.eclipse.osgi','org.eclipse.core.resources','org.eclipse.core.runtime','org.eclipse.core.jobs','org.eclipse.core.commands','org.eclipse.core.expressions','org.eclipse.equinox.common','org.eclipse.equinox.preferences','org.osgi.service.prefs','org.eclipse.ui','org.eclipse.ui.ide','org.eclipse.ui.workbench','org.eclipse.ui.workbench.texteditor','org.eclipse.jface','org.eclipse.jface.text','org.eclipse.text','org.eclipse.swt','org.eclipse.swt.win32.win32.x86_64')
 $sources = @("$probe\src\com\loomgit\eclipse\smoke\Probe.java")

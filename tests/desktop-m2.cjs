@@ -20,9 +20,14 @@ async function run(){
   await new Promise(resolve=>listener.listen(0,'127.0.0.1',resolve))
   const port=listener.address().port
   await new Promise(resolve=>listener.close(resolve))
+  const report=process.argv[4], trace=path.join(temp,'git-trace.jsonl'), startup=[]
   const child=spawn(path.resolve(process.argv[2]),[repo],{windowsHide:true,env:{...process.env,
     WEBVIEW2_USER_DATA_FOLDER:path.join(temp,'webview'),WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port,
-    LOOMGIT_STATE_DIR:path.join(temp,'state')}})
+    LOOMGIT_STATE_DIR:path.join(temp,'state'),...(report ? {LOOMGIT_TRACE_STARTUP:'1',GIT_TRACE2_EVENT:trace} : {})}})
+  if(report) require('node:readline').createInterface({input:child.stderr}).on('line',line=>{
+    const match=/loomgit\.startup ([\w-]+) (\d+) us/.exec(line)
+    if(match)startup.push({stage:match[1],fromEntryMs:Number(match[2])/1000,observedAt:performance.now()})
+  })
   let socket, linkedSocket
   async function until(fn,label) {
     const start=Date.now()
@@ -100,7 +105,23 @@ async function run(){
     const stamp=fs.statSync(cache,{bigint:true}).mtimeNs
     await js("document.querySelector('[data-section=shelves]').click()")
     await until(()=>js("!!document.querySelector('.lg-assets input[name=revision]:enabled')"),'worktree form')
-    const started=performance.now()
+    if(report) await js(`(() => {
+      const request = window.fetch.bind(window)
+      window.loomgitWorktreeTimings = []
+      window.fetch = async (url, init) => {
+        let method
+        if (String(url).endsWith('/rpc') && init?.body) {
+          try {
+            const body = typeof init.body === 'string' ? init.body : new TextDecoder().decode(init.body)
+            method = JSON.parse(body).frame?.method
+          } catch {}
+        }
+        const start = performance.timeOrigin + performance.now()
+        try { return await request(url, init) }
+        finally { if(method) window.loomgitWorktreeTimings.push({method,start,end:performance.timeOrigin + performance.now()}) }
+      }
+    })()`)
+    const priorStages=startup.length, clickedAt=Date.now(), started=performance.now()
     await until(()=>js("(()=>{const input=document.querySelector('.lg-assets input[name=path]:enabled');if(!input)return false;input.value="+JSON.stringify(linked)+";input.form.requestSubmit();return true})()"),'submit worktree form')
     const opened=await until(async()=>{
       const issue=await js("document.querySelector('.lg-alert')?.textContent || document.querySelector('.lg-assets [role=alert]')?.textContent")
@@ -111,13 +132,35 @@ async function run(){
     const windowMs=performance.now()-started
     linkedSocket=new WebSocket(opened.webSocketDebuggerUrl)
     await new Promise((resolve,reject)=>{linkedSocket.onopen=resolve;linkedSocket.onerror=reject})
-    async function linkedPath(){
+    async function linkedRead(expression){
       const reply=new Promise((resolve,reject)=>{linkedSocket.onmessage=e=>{const r=JSON.parse(e.data);if(r.id===42)resolve(r.result?.result?.value)};linkedSocket.onerror=reject})
-      linkedSocket.send(JSON.stringify({id:42,method:'Runtime.evaluate',params:{expression:"document.querySelector('.lg-repo-label')?.title",returnByValue:true}}))
+      linkedSocket.send(JSON.stringify({id:42,method:'Runtime.evaluate',params:{expression,returnByValue:true,awaitPromise:true}}))
       return reply
     }
-    await until(async()=>(await linkedPath())?.toLowerCase()===linked.toLowerCase(),'new window connected to linked repository')
+    let visibilityMethod
+    if(report) {
+      await until(async()=>{
+        visibilityMethod=await linkedRead(`(async()=>{try{return await window.__TAURI_INTERNALS__.invoke('plugin:window|is_visible',{label:'main'}) ? 'tauri.isVisible' : ''}catch{return document.visibilityState==='visible'?'document.visibilityState':''}})()`)
+        return !!visibilityMethod
+      },'visible linked window')
+    }
+    const visibleMs=performance.now()-started
+    await until(async()=>(await linkedRead("document.querySelector('.lg-repo-label')?.title"))?.toLowerCase()===linked.toLowerCase(),'new window connected to linked repository')
+    const repositoryReadyMs=performance.now()-started
     assert.equal(fs.statSync(cache,{bigint:true}).mtimeNs,stamp);assert.deepEqual(fs.readFileSync(cache),Buffer.from([0,22,33]))
+    if(report) {
+      const events=fs.readFileSync(trace,'utf8').trim().split(/\r?\n/).map(line=>JSON.parse(line))
+      const add=events.find(e=>e.event==='start' && e.argv.includes('worktree') && e.argv.includes('add'))
+      const exit=events.find(e=>e.event==='exit' && e.sid===add?.sid)
+      assert(add && exit && exit.code===0,'git trace2 recorded worktree add')
+      const rpc=(await js("window.loomgitWorktreeTimings")).map(row=>({method:row.method,startMs:row.start-clickedAt,endMs:row.end-clickedAt}))
+      const measured={rpc,capturedAt:new Date().toISOString(),sha256:require('node:crypto').createHash('sha256').update(fs.readFileSync(process.argv[2])).digest('hex'),
+        gitStartMs:Date.parse(add.time)-clickedAt,gitDurationMs:exit.t_abs*1000,gitExitMs:Date.parse(exit.time)-clickedAt,
+        webViewTargetMs:windowMs,visibleMs,visibilityMethod,repositoryReadyMs,cachePreserved:true,
+        childStartup:startup.slice(priorStages).map(s=>({stage:s.stage,fromEntryMs:s.fromEntryMs,fromSubmitMs:s.observedAt-started}))}
+      fs.writeFileSync(report,JSON.stringify(measured,null,2)+'\n')
+      console.log(JSON.stringify(measured))
+    }
     console.log('PASS desktop split stage and worktree window, new WebView in '+windowMs.toFixed(1)+' ms')
     console.log('PASS desktop CLI repository, selected line, multiline commit, discard, trash restore, CRLF and no final newline')
   } finally {

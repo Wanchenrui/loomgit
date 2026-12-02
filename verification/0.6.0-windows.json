@@ -1,0 +1,260 @@
+{
+  "version": "0.6.0",
+  "revision": "24a7ddb9fb25424ed9a035499f35713a0b9de0c7",
+  "platform": "Windows x64",
+  "daemonSha256": "afd302f95cd5607f5f186f6dc755cca2800c8f0cfe2a243109f8dea5d199cbc8",
+  "nodePassed": 52,
+  "nodeFailed": 0,
+  "groups": [
+    {
+      "suite": "Original Electron and updater",
+      "passed": 16,
+      "cases": [
+        {
+          "name": "commit review lists every file and reads a literal path independently of the patch preview limit",
+          "durationMs": 42618.0781
+        },
+        {
+          "name": "opens an unborn repository from a subdirectory and commits only staged paths",
+          "durationMs": 80882.2445
+        },
+        {
+          "name": "keeps the index separate from unstaged and untracked files through commit and rollback",
+          "durationMs": 68989.0482
+        },
+        {
+          "name": "restores the original checkout and prior tips of existing branches",
+          "durationMs": 55238.9228
+        },
+        {
+          "name": "aborts a conflict from the recorded plan and keeps the original dirty worktree",
+          "durationMs": 44803.3072
+        },
+        {
+          "name": "refuses stale plans and stale recovery records without moving the newer commit",
+          "durationMs": 28984.4762
+        },
+        {
+          "name": "serializes repository mutations across aliases and persists failure before a commit can run",
+          "durationMs": 10825.3019
+        },
+        {
+          "name": "keeps an ignored file when a hard reset target would overwrite it",
+          "durationMs": 63080.3311
+        },
+        {
+          "name": "uses the reviewed remote lease after an in-plan fetch and supports a non-origin upstream",
+          "durationMs": 152547.651
+        },
+        {
+          "name": "leaves the user stash intact when protecting changes and can recover a popped stash",
+          "durationMs": 92768.5253
+        },
+        {
+          "name": "supports a detached SHA-256 checkout and exposes its reflog",
+          "durationMs": 71522.0541
+        },
+        {
+          "name": "serializes history updates, preserves unopened repositories, and merges legacy aliases",
+          "durationMs": 215.8637
+        },
+        {
+          "name": "shares argument previews and redacts recognized credentials in diagnostic evidence",
+          "durationMs": 2.6865
+        },
+        {
+          "name": "portable checks are coalesced and expose the approved ZIP without running an installer",
+          "durationMs": 5.3036
+        },
+        {
+          "name": "portable checks allow no downgrade or prerelease and reject an asset from a different site",
+          "durationMs": 0.6472
+        },
+        {
+          "name": "an installed update waits for explicit download, completed Git work and explicit restart",
+          "durationMs": 0.4603
+        }
+      ]
+    },
+    {
+      "suite": "M1 native replay",
+      "passed": 10,
+      "cases": [
+        {
+          "name": "commit review lists every file and reads a literal path independently of the patch preview limit",
+          "durationMs": 35812.8394
+        },
+        {
+          "name": "opens an unborn repository from a subdirectory and commits only staged paths",
+          "durationMs": 45214.2899
+        },
+        {
+          "name": "keeps the index separate from unstaged and untracked files through commit and rollback",
+          "durationMs": 90381.0275
+        },
+        {
+          "name": "restores the original checkout and prior tips of existing branches",
+          "durationMs": 148424.6543
+        },
+        {
+          "name": "aborts a conflict from the recorded plan and keeps the original dirty worktree",
+          "durationMs": 79482.8112
+        },
+        {
+          "name": "refuses stale plans and stale recovery records without moving the newer commit",
+          "durationMs": 23450.8305
+        },
+        {
+          "name": "keeps an ignored file when a hard reset target would overwrite it",
+          "durationMs": 15866.8334
+        },
+        {
+          "name": "uses the reviewed remote lease after an in-plan fetch and supports a non-origin upstream",
+          "durationMs": 37042.181
+        },
+        {
+          "name": "leaves the user stash intact when protecting changes and can recover a popped stash",
+          "durationMs": 42134.5562
+        },
+        {
+          "name": "supports a detached SHA-256 checkout and exposes its reflog",
+          "durationMs": 21133.2516
+        }
+      ]
+    },
+    {
+      "suite": "M2 daemon, native and legacy migration",
+      "passed": 10,
+      "cases": [
+        {
+          "name": "10 concurrent stage requests keep FIFO submission order across repository aliases",
+          "durationMs": 52185.2521
+        },
+        {
+          "name": "external file write and branch switch publish repository.changed within 250 ms",
+          "durationMs": 15383.0001
+        },
+        {
+          "name": "watcher ignores transaction metadata and lock files",
+          "durationMs": 11369.2741
+        },
+        {
+          "name": "offline clone registers a canonical recent repository and removal persists",
+          "durationMs": 21357.3782
+        },
+        {
+          "name": "Git HTTP credential challenge travels through auth.prompt and the actual askpass executable",
+          "durationMs": 10304.8639
+        },
+        {
+          "name": "a v0.3.1 record opened through an alias can roll back with the daemon, preserving the old history file",
+          "durationMs": 85998.3099
+        },
+        {
+          "name": "native journal failure leaves the original index, HEAD and working file intact",
+          "durationMs": 18968.551
+        },
+        {
+          "name": "native writer coordinates aliases, keeps index.lock and permits reads during backoff",
+          "durationMs": 29689.8434
+        },
+        {
+          "name": "daemon reads its durable recovery record after reopen and rejects a second rollback",
+          "durationMs": 73363.3854
+        },
+        {
+          "name": "a skipped pull preserves the staged and working versions at the first actual local write",
+          "durationMs": 161273.4395
+        }
+      ]
+    },
+    {
+      "suite": "M3 assets, merge and rebase",
+      "passed": 14,
+      "cases": [
+        {
+          "name": "signed tag RPC produces an SSH signature independently verified by Git",
+          "durationMs": 46516.96
+        },
+        {
+          "name": "real Git LFS pulls pointer bytes and locks, lists, unlocks through the local HTTP API",
+          "durationMs": 305777.8713
+        },
+        {
+          "name": "Git without the LFS executable degrades read-only status and rejects lock writes",
+          "durationMs": 24926.613
+        },
+        {
+          "name": "manual bisect accepts skip, good and bad marks and resets the original branch",
+          "durationMs": 136190.3669
+        },
+        {
+          "name": "ignored build bursts stay silent, ignore edits reload and worktrees preserve object cache",
+          "durationMs": 64848.8741
+        },
+        {
+          "name": "submodule pointer drift is blocked and child commit stages the reviewed parent gitlink",
+          "durationMs": 328756.9085
+        },
+        {
+          "name": "stash selectors survive deletion and recovery, tag variants and bisect use genuine Git state",
+          "durationMs": 203116.4925
+        },
+        {
+          "name": "stdio merge preserves re-usable resolution, staged bytes, and planned merge recovery",
+          "durationMs": 314518.3042
+        },
+        {
+          "name": "interactive rebase reorders, rewords and squashes a four-branch stack with one journal rollback",
+          "durationMs": 496400.7185
+        },
+        {
+          "name": "Smart Absorb sends staged hunks to unique unpushed ancestors and preserves ambiguous and unstaged bytes",
+          "durationMs": 182703.7623
+        },
+        {
+          "name": "extracts selected legacy-encoded lines from an ancestor into worktree",
+          "durationMs": 92984.3458
+        },
+        {
+          "name": "extracts selected legacy-encoded lines from an ancestor into commit",
+          "durationMs": 83453.2372
+        },
+        {
+          "name": "explicit edit, fixup and drop resume through the sequencer",
+          "durationMs": 61023.8909
+        },
+        {
+          "name": "edit pause and abort restore the original checkout and dirty worktree",
+          "durationMs": 93936.2358
+        }
+      ]
+    },
+    {
+      "suite": "Plan parity",
+      "passed": 2,
+      "cases": [
+        {
+          "name": "M1 operation policies, commands and risk ratings remain consistent",
+          "durationMs": 2.0696
+        },
+        {
+          "name": "commit accepts 16000 Unicode characters and LF, validates options and previews flags",
+          "durationMs": 2.5208
+        }
+      ]
+    }
+  ],
+  "watcherMs": {
+    "worktree": 181.33,
+    "head": 145.91
+  },
+  "buildWatch": {
+    "ignoredObjectWrites": 256,
+    "invalidWakeups": 0,
+    "originalObjectBytesAndMtimePreserved": true
+  },
+  "rustReceipt": "0.6.0-windows-rust.json",
+  "rustPassed": 44,
+  "installReceipt": "0.6.0-install.json"
+}
