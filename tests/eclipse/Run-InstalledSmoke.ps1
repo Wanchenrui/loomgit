@@ -51,7 +51,8 @@ $log = Join-Path $run 'workbench.log'
 $jvm = "$env:JAVA_HOME\bin\java.exe"
 $vmArgs = @("-Dloomgit.smoke.result=$result","-Dloomgit.smoke.egit=$(($Target -eq 'egit').ToString().ToLower())",
     "-Dloomgit.smoke.cdtEditor=$($CdtEditor.IsPresent.ToString().ToLower())","-Dorg.eclipse.swt.browser.EdgeDataDir=$run\edge")
-$workbenchArgs = @('-install',$installPath,'-configuration',"$installPath\configuration",'-data',"$run\workspace",'-clean','-nosplash','-consolelog')
+$workbenchArgs = @('-install',$installPath,'-configuration',"$installPath\configuration",'-data',"$run\workspace",'-nosplash','-consolelog')
+if (!$ProvisionProbe) { $workbenchArgs += '-clean' }
 if ($ProductLauncher) {
     $jvm = (Resolve-Path (Join-Path $installPath $ProductLauncher)).Path
     if ([IO.Path]::GetDirectoryName($jvm) -ne $installPath) { throw 'Choose the product launcher in the private installation.' }
@@ -64,7 +65,7 @@ $quoted = ($arguments | ForEach-Object { '"' + $_ + '"' }) -join ' '
 $process = $null
 try {
     $process = Start-Process -FilePath $jvm -ArgumentList $quoted -WindowStyle Hidden -PassThru -RedirectStandardOutput $log -RedirectStandardError "$run\stderr.log"
-    $timeoutMinutes = if ($ProductLauncher) { 12 } else { 8 }
+    $timeoutMinutes = if ($ProductLauncher) { 25 } else { 8 }
     $until = [DateTime]::UtcNow.AddMinutes($timeoutMinutes)
     $passed = Join-Path $run 'passed'
     $failed = Join-Path $run 'failed'

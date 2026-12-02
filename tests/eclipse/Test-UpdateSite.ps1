@@ -11,6 +11,7 @@ $site = Join-Path $base 'site'
 New-Item -ItemType Directory -Force $site | Out-Null
 & tar.exe -xf (Resolve-Path -LiteralPath $SiteArchive).Path -C $site
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath "$site\content.jar")) { throw 'Invalid offline P2 ZIP' }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 $content = [IO.Compression.ZipFile]::OpenRead("$site\content.jar")
 try {
     $reader = [IO.StreamReader]::new($content.GetEntry('content.xml').Open())

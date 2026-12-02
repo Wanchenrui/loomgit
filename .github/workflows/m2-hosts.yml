@@ -1,0 +1,120 @@
+name: M2 release installation
+on:
+  push:
+    branches: [release/m2]
+    paths:
+      - 'verification/0.5.0-release-assets.json'
+      - '.github/workflows/m2-hosts.yml'
+      - 'tests/eclipse/**'
+      - 'tests/vscode-smoke.cjs'
+      - 'tests/desktop-m2.cjs'
+      - 'tests/desktop-page.cjs'
+      - 'tests/bench-desktop.ps1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {host: desktop, os: windows-2022, asset: LoomGit_0.5.0_x64-setup.exe}
+          - {host: vscode, os: windows-2022, asset: loomgit-vscode-0.5.0.vsix}
+          - {host: eclipse, os: windows-2022, asset: loomgit-eclipse-p2-0.5.0.zip}
+          - {host: eclipse-linux, os: ubuntu-24.04, asset: loomgit-eclipse-p2-0.5.0.zip}
+          - {host: stdio, os: windows-2022, asset: loomgit-daemon.exe}
+    name: ${{ matrix.host }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download the byte-verified release asset
+        shell: bash
+        env:
+          ASSET: ${{ matrix.asset }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset_id=$(node -p 'require("./verification/0.5.0-release-assets.json").assets[process.env.ASSET].id')
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" -H 'Accept: application/octet-stream' > "$ASSET"
+          node -e 'const fs=require("node:fs"), crypto=require("node:crypto"), name=process.env.ASSET, record=require("./verification/0.5.0-release-assets.json").assets[name], data=fs.readFileSync(name); if(data.length!==record.size || crypto.createHash("sha256").update(data).digest("hex")!==record.sha256) throw Error("Release asset digest mismatch"); console.log(name,record.sha256)'
+      - name: Run the packaged Windows daemon over stdio
+        if: matrix.host == 'stdio'
+        shell: pwsh
+        run: |
+          $env:LOOMGIT_DAEMON = (Resolve-Path 'loomgit-daemon.exe').Path
+          node tests/run-native.cjs
+          exit $LASTEXITCODE
+      - name: Exercise the packaged desktop and measure five cold starts
+        if: matrix.host == 'desktop'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $payload = Join-Path $env:RUNNER_TEMP 'loomgit-desktop'
+          & 7z.exe x -y "-o$payload" 'LoomGit_0.5.0_x64-setup.exe'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = Join-Path $payload 'loomgit-desktop.exe'
+          node tests/desktop-m2.cjs $exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $fixture = Join-Path $env:RUNNER_TEMP 'startup-repo'
+          git init --quiet $fixture
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Set-Content -LiteralPath (Join-Path $fixture 'sample.txt') -Value 'startup fixture'
+          git -C $fixture add sample.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -C $fixture -c user.name=LoomGit -c user.email=ci@example.invalid commit --quiet -m 'Baseline'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:LOOMGIT_BENCH_FILE = 'sample.txt'
+          $report = ./tests/bench-desktop.ps1 -Executable $exe -RepoPath $fixture -Samples 5
+          Write-Output $report
+          $times = @(($report | ConvertFrom-Json).results.selectorMs)
+          if ($times.Count -ne 5) { throw 'Five cold-start measurements required' }
+          $median = ($times | Sort-Object)[2]
+          "Windows runner desktop selector milliseconds: $($times -join ', ') (median $median, target <200)" >> $env:GITHUB_STEP_SUMMARY
+      - name: Install VSIX in both Git configurations
+        if: matrix.host == 'vscode'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'vscode.zip'
+          curl.exe -fsSL --retry 3 'https://update.code.visualstudio.com/1.106.3/win32-x64-archive/stable' -o $zip
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $target = Join-Path $env:RUNNER_TEMP 'vscode'
+          Expand-Archive -LiteralPath $zip -DestinationPath $target
+          $helper = Join-Path $env:RUNNER_TEMP 'loomgit-ui-qa'
+          npm install --prefix $helper --no-audit --no-fund playwright-core@1.57.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:NODE_PATH = Join-Path $helper 'node_modules'
+          foreach ($mode in 'standalone','builtin') {
+            node tests/vscode-smoke.cjs "$target/Code.exe" (Resolve-Path 'loomgit-vscode-0.5.0.vsix').Path $mode
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Install P2 in EGit and CDT workbenches
+        if: matrix.host == 'eclipse'
+        shell: pwsh
+        run: |
+          $platform = Join-Path $env:RUNNER_TEMP 'eclipse-platform.zip'
+          curl.exe -fsSL --retry 3 'https://archive.eclipse.org/eclipse/downloads/drops4/R-4.32-202406010610/eclipse-platform-4.32-win32-x86_64.zip' -o $platform
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./tests/eclipse/Test-UpdateSite.ps1 -PlatformArchive $platform -TargetRepository 'https://download.eclipse.org/releases/2024-06' -SiteArchive 'loomgit-eclipse-p2-0.5.0.zip'
+      - name: Verify installed Linux daemon and file permissions
+        if: matrix.host == 'eclipse-linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 'https://archive.eclipse.org/eclipse/downloads/drops4/R-4.32-202406010610/eclipse-platform-4.32-linux-gtk-x86_64.tar.gz' | tar -xz
+          unzip -q "$GITHUB_WORKSPACE/loomgit-eclipse-p2-0.5.0.zip" -d site
+          "$JAVA_HOME_21_X64/bin/java" -jar eclipse/plugins/org.eclipse.equinox.launcher_*.jar -nosplash -install "$PWD/eclipse" -configuration "$PWD/eclipse/configuration" -application org.eclipse.equinox.p2.director -roaming -destination "$PWD/eclipse" -bundlepool "$PWD/eclipse" -profile SDKProfile -repository "file://$PWD/site/" -installIU com.loomgit.eclipse.feature.feature.group
+          daemon=eclipse/plugins/com.loomgit.eclipse.core_0.5.0/bin/linux-x86_64/loomgit-daemon
+          stat -c '%a %n' "$daemon"
+          test "$(stat -c %a "$daemon")" = 755
+          "$daemon" --version

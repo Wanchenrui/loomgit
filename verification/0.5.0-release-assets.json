@@ -1,0 +1,25 @@
+{
+  "version": "0.5.0",
+  "assets": {
+    "loomgit-daemon.exe": {
+      "id": 817055687,
+      "size": 5172736,
+      "sha256": "953c0984e85beb51423dc497925cd8521d94e289d9c4ef770bc49c3f5116c1ff"
+    },
+    "loomgit-eclipse-p2-0.5.0.zip": {
+      "id": 820066909,
+      "size": 5432297,
+      "sha256": "6a3d7e80b138497663b80b17eb960b28c69a730d3445ba424f1be936fdb93cc2"
+    },
+    "loomgit-vscode-0.5.0.vsix": {
+      "id": 817055914,
+      "size": 2739216,
+      "sha256": "9f8b24e05cfbd8298387761306769e738e825a7df63492ba42bddc16ab4829aa"
+    },
+    "LoomGit_0.5.0_x64-setup.exe": {
+      "id": 817068960,
+      "size": 3341828,
+      "sha256": "2a18fd7c521cbf7aefd11db64a55f959632d861690a7cb7a6ca9cb5670ba4520"
+    }
+  }
+}
