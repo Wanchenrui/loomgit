@@ -160,9 +160,7 @@ public final class Probe implements IStartup {
         project.create(null); project.open(null);
         boolean cdtEditor = Boolean.getBoolean("loomgit.smoke.cdtEditor");
         if (cdtEditor) {
-            IProjectDescription description = project.getDescription();
-            description.setNatureIds(new String[]{"org.eclipse.cdt.core.cnature"});
-            project.setDescription(description, null);
+            Class.forName("com.loomgit.eclipse.smoke.CdtFixture").getMethod("configure", IProject.class).invoke(null, project);
             check("CDT project nature active", project.hasNature("org.eclipse.cdt.core.cnature"));
         }
         project.refreshLocal(IResource.DEPTH_INFINITE, null);
@@ -189,16 +187,10 @@ public final class Probe implements IStartup {
         }));
         until("encrypted RPC displayed the working tree", () -> js("return !!document.querySelector('.lg-code-line.add')"));
         if (!egit) until("standalone dirty file decorator returned [M]", () -> ui(() -> {
-            var decorator = PlatformUI.getWorkbench().getDecoratorManager().getLightweightLabelDecorator("com.loomgit.eclipse.dirty");
-            if (decorator == null) return false;
-            Class<org.eclipse.jface.viewers.IDecoration> type = org.eclipse.jface.viewers.IDecoration.class;
-            StringBuilder suffix = new StringBuilder();
-            var decoration = type.cast(java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) -> {
-                if (method.getName().equals("addSuffix")) suffix.append(args[0]);
-                return null;
-            }));
-            decorator.decorate(project.getFile("sample.txt"), decoration);
-            return suffix.toString().contains("[M]");
+            var manager = PlatformUI.getWorkbench().getDecoratorManager();
+            if (!manager.getEnabled("com.loomgit.eclipse.dirty")) return false;
+            String label = manager.getLabelDecorator().decorateText("sample.txt", project.getFile("sample.txt"));
+            return label != null && label.contains("[M]");
         }));
         js("document.querySelector('.lg-code-line.add').click(); return true");
         until("one line selected", () -> js("return document.querySelector('.lg-selection-tools span').textContent.includes('1 行') && !!document.querySelector('.lg-selection-tools button:not(:disabled)')"));

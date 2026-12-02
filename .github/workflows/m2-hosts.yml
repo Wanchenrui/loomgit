@@ -101,13 +101,24 @@ jobs:
           if ($times.Count -ne 5) { throw 'Five cold-start measurements required' }
           $median = ($times | Sort-Object)[2]
           "Windows runner desktop selector milliseconds: $($times -join ', ') (median $median, target <200)" >> $env:GITHUB_STEP_SUMMARY
+      - name: Measure concurrent Diff on the packaged daemon
+        if: matrix.host == 'stdio'
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path 'loomgit-daemon.exe').Path
+          $env:LOOMGIT_BENCH_SAMPLES = '1'
+          foreach ($eol in 'LF','LF','LF','CRLF') {
+            $env:LOOMGIT_BENCH_CRLF = [int]($eol -eq 'CRLF')
+            node tests/bench-native.cjs $exe
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
       - name: Install VSIX in both Git configurations
         if: matrix.host == 'vscode'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $zip = Join-Path $env:RUNNER_TEMP 'vscode.zip'
-          curl.exe -fsSL --retry 3 'https://update.code.visualstudio.com/1.106.3/win32-x64-archive/stable' -o $zip
+          curl.exe -fsSL --retry 3 'https://update.code.visualstudio.com/1.146.0/win32-x64-archive/stable' -o $zip
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $target = Join-Path $env:RUNNER_TEMP 'vscode'
           Expand-Archive -LiteralPath $zip -DestinationPath $target

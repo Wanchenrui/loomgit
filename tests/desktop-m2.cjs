@@ -8,7 +8,7 @@ const assert=require('node:assert/strict')
 const net=require('node:net')
 
 async function run(){
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'loomgit-desktop-m2-')), repo=path.join(temp,'仓库')
+  const temp=fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'loomgit-desktop-m2-')), repo=path.join(temp,'仓库')
   fs.mkdirSync(repo)
   const git=(...args)=>execFileSync('git',args,{cwd:repo,encoding:'utf8',windowsHide:true})
   git('init','-q');git('config','user.name','LoomGit tests');git('config','user.email','tests@example.invalid')

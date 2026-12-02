@@ -10,7 +10,7 @@ const { _electron: electron } = require('playwright-core')
 
 const [code, artifact, mode = 'standalone'] = process.argv.slice(2)
 assert(code && artifact && ['standalone','builtin'].includes(mode), 'vscode-smoke.cjs <Code.exe> <VSIX> standalone|builtin')
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(),'loomgit-vscode-test-'))
+const scratch = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'loomgit-vscode-test-'))
 const repo = path.join(scratch,'fixture')
 const data = path.join(scratch,'profile')
 const extensions = path.join(scratch,'extensions')
@@ -44,18 +44,16 @@ async function run() {
   git('add','-A')
   git('commit','-m','fixture')
   fs.writeFileSync(main,'anchor\nselected line\nkeep\nlocal only\ntail\n')
-  const installation = path.dirname(code)
-  let cli = path.join(installation,'resources','app','out','cli.js')
-  if (!fs.existsSync(cli)) {
-    const launch = fs.readFileSync(path.join(installation,'bin','code.cmd'),'utf8')
-    const versionDir = launch.match(/%~dp0\.\.\\([a-f0-9]+)\\resources\\app\\out\\cli\.js/i)?.[1]
-    assert(versionDir,'Could not locate VS Code CLI')
-    cli = path.join(installation,versionDir,'resources','app','out','cli.js')
-  }
-  const env = {...process.env, ELECTRON_RUN_AS_NODE:'1'}
-  const call = args => execFileSync(code,[cli,...launchArgs,...args],{env,cwd:scratch,encoding:'utf8',windowsHide:true,timeout:180000})
-  call(['--install-extension',path.resolve(artifact),'--force'])
-  assert.match(call(['--list-extensions','--show-versions']),/loomgit\.vscode@0\.5\.0/i)
+  const env = {...process.env,
+    LOOMGIT_TEST_CLI:path.join(path.dirname(code),'bin','code.cmd'),
+    LOOMGIT_TEST_PROFILE:data, LOOMGIT_TEST_EXTENSIONS:extensions, LOOMGIT_TEST_VSIX:path.resolve(artifact)}
+  // Only fixed switches enter the command. Paths are quoted environment variables for cmd.exe.
+  const call = switches => execFileSync(process.env.ComSpec || 'cmd.exe',[
+    '/d','/v:off','/s','/c',
+    `""%LOOMGIT_TEST_CLI%" --user-data-dir "%LOOMGIT_TEST_PROFILE%" --extensions-dir "%LOOMGIT_TEST_EXTENSIONS%" ${switches}"`
+  ],{env,cwd:scratch,encoding:'utf8',windowsHide:true,windowsVerbatimArguments:true,timeout:180000})
+  call('--install-extension "%LOOMGIT_TEST_VSIX%" --force')
+  assert.match(call('--list-extensions --show-versions'),/loomgit\.vscode@0\.5\.0/i)
   const hostEnv = {...process.env,LOOMGIT_STATE_DIR:path.join(scratch,'loomgit-state')}
   // The fixture simulates an independently launched IDE, without the runner's per-process Git overrides.
   for (const key of Object.keys(hostEnv)) {
@@ -123,7 +121,7 @@ async function run() {
         if (frame !== work && await frame.locator('.lg-repo-label').getAttribute('title',{timeout:300}).then(p=>p?.toLowerCase() === repo.toLowerCase()).catch(()=>false)) return true
       }
     }, 'docked SCM workbench')
-    console.log(JSON.stringify({mode,installed:true,scmView:true,shortcut:'Alt+G',handshake:true,staged:1,multilineCommit:true,externalRefresh:true,focusRestored:selection,version:call(['--version']).split(/\s+/)[0]}))
+    console.log(JSON.stringify({mode,installed:true,scmView:true,shortcut:'Alt+G',handshake:true,staged:1,multilineCommit:true,externalRefresh:true,focusRestored:selection,version:call('--version').split(/\s+/)[0]}))
   } catch(e) {
     for (const f of page?.frames() || []) {
       console.error('Frame:',f.url().split('?')[0], await f.locator('body').innerText({timeout:1200}).then(s=>s.slice(-1100)).catch(()=>''))
