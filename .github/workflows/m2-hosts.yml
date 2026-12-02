@@ -16,7 +16,36 @@ permissions:
   contents: read
 
 jobs:
+  fetch:
+    name: Verify ${{ matrix.asset }}
+    runs-on: ubuntu-24.04
+    # GitHub limits downloads of draft assets in a private repository to push collaborators.
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        asset: [LoomGit_0.5.0_x64-setup.exe, loomgit-daemon.exe, loomgit-eclipse-p2-0.5.0.zip, loomgit-vscode-0.5.0.vsix]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download the byte-verified release asset
+        shell: bash
+        env:
+          ASSET: ${{ matrix.asset }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset_id=$(node -p 'require("./verification/0.5.0-release-assets.json").assets[process.env.ASSET].id')
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" -H 'Accept: application/octet-stream' > "$ASSET"
+          node -e 'const fs=require("node:fs"), crypto=require("node:crypto"), name=process.env.ASSET, record=require("./verification/0.5.0-release-assets.json").assets[name], data=fs.readFileSync(name); if(data.length!==record.size || crypto.createHash("sha256").update(data).digest("hex")!==record.sha256) throw Error("Release asset digest mismatch"); console.log(name,record.sha256)'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          retention-days: 1
   install:
+    needs: fetch
     strategy:
       fail-fast: false
       matrix:
@@ -36,16 +65,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Download the byte-verified release asset
-        shell: bash
-        env:
-          ASSET: ${{ matrix.asset }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          asset_id=$(node -p 'require("./verification/0.5.0-release-assets.json").assets[process.env.ASSET].id')
-          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" -H 'Accept: application/octet-stream' > "$ASSET"
-          node -e 'const fs=require("node:fs"), crypto=require("node:crypto"), name=process.env.ASSET, record=require("./verification/0.5.0-release-assets.json").assets[name], data=fs.readFileSync(name); if(data.length!==record.size || crypto.createHash("sha256").update(data).digest("hex")!==record.sha256) throw Error("Release asset digest mismatch"); console.log(name,record.sha256)'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
       - name: Run the packaged Windows daemon over stdio
         if: matrix.host == 'stdio'
         shell: pwsh
