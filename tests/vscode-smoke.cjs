@@ -196,8 +196,9 @@ async function run() {
     } else {
       assert.equal(await page.locator('.statusbar-item').filter({hasText:/main · 2/}).count(),0)
     }
-    await root.click({position:{x:15,y:8}})
-    await page.keyboard.press('Escape')
+    await root.locator('.lg-drawer').waitFor({state:'hidden'})
+    await root.focus()
+    await root.press('Escape')
     await page.locator('.tabs-container .tab.active').filter({hasText:'main.txt'}).waitFor()
     await page.locator('.monaco-editor.focused').first().waitFor()
     assert.equal(await page.locator('[id="status.editor.selection"]').innerText(),selection)

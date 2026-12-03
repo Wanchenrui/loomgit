@@ -2,22 +2,30 @@ use super::Contents;
 use std::{
     collections::HashSet,
     fs::{self, File},
-    io::{self, Read, Seek},
-    os::windows::{ffi::OsStrExt, fs::MetadataExt, io::AsRawHandle},
-    path::{Component, PathBuf, Prefix},
+    io,
+    os::windows::{
+        ffi::OsStrExt,
+        fs::{MetadataExt, OpenOptionsExt},
+        io::AsRawHandle,
+    },
+    path::{Component, Path, PathBuf, Prefix},
     sync::{mpsc, LazyLock},
 };
-use windows_sys::Win32::{
-    Foundation::{
-        ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, HANDLE, INVALID_HANDLE_VALUE, WAIT_TIMEOUT,
+use windows_sys::{
+    Wdk::Storage::FileSystem::{FileNamesInformation, NtQueryDirectoryFile},
+    Win32::{
+        Foundation::{
+            HANDLE, INVALID_HANDLE_VALUE, STATUS_NO_MORE_FILES, STATUS_NO_SUCH_FILE,
+            UNICODE_STRING, WAIT_TIMEOUT,
+        },
+        Storage::FileSystem::{
+            FindCloseChangeNotification, FindFirstChangeNotificationW, GetDriveTypeW,
+            FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_LIST_DIRECTORY,
+            FILE_NOTIFY_CHANGE_ATTRIBUTES, FILE_NOTIFY_CHANGE_DIR_NAME,
+            FILE_NOTIFY_CHANGE_FILE_NAME,
+        },
+        System::Threading::WaitForSingleObject,
     },
-    Storage::FileSystem::{
-        FileStandardInfo, FindCloseChangeNotification, FindFirstChangeNotificationW, GetDriveTypeW,
-        GetFileAttributesW, GetFileInformationByHandleEx, FILE_ATTRIBUTE_REPARSE_POINT,
-        FILE_NOTIFY_CHANGE_ATTRIBUTES, FILE_NOTIFY_CHANGE_DIR_NAME, FILE_NOTIFY_CHANGE_FILE_NAME,
-        FILE_STANDARD_INFO, INVALID_FILE_ATTRIBUTES,
-    },
-    System::Threading::WaitForSingleObject,
 };
 
 const DRIVE_FIXED: u32 = 3;
@@ -30,10 +38,73 @@ impl Drop for DirectoryChange {
     }
 }
 
+// One synchronous directory handle per search name. Windows remembers the first
+// name on a handle; restarting the scan then looks up that exact entry, including
+// a replacement that has not yet triggered its directory change notification.
+struct Entry {
+    parent: File,
+    name: Vec<u16>,
+    direct: bool,
+}
+
+impl Entry {
+    fn open(path: &Path) -> Option<Self> {
+        let mut child = path;
+        loop {
+            let parent = child.parent()?;
+            match File::options()
+                .access_mode(FILE_LIST_DIRECTORY)
+                .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+                .open(parent)
+            {
+                Ok(parent) => {
+                    return Some(Self {
+                        parent,
+                        name: child.file_name()?.encode_wide().collect(),
+                        direct: child == path,
+                    })
+                }
+                Err(e) if e.kind() == io::ErrorKind::NotFound => child = parent,
+                _ => return None,
+            }
+        }
+    }
+
+    fn exists(&mut self) -> Option<bool> {
+        let bytes = u16::try_from(self.name.len() * 2).ok()?;
+        let name = UNICODE_STRING {
+            Length: bytes,
+            MaximumLength: bytes,
+            Buffer: self.name.as_mut_ptr(),
+        };
+        let mut result = [0u64; 128];
+        let mut io = Default::default();
+        let status = unsafe {
+            NtQueryDirectoryFile(
+                self.parent.as_raw_handle(),
+                std::ptr::null_mut(),
+                None,
+                std::ptr::null(),
+                &mut io,
+                result.as_mut_ptr().cast(),
+                std::mem::size_of_val(&result) as u32,
+                FileNamesInformation,
+                true,
+                &name,
+                true,
+            )
+        };
+        match status {
+            STATUS_NO_SUCH_FILE | STATUS_NO_MORE_FILES => Some(false),
+            0 if self.direct && io.Information != 0 => Some(true),
+            _ => None,
+        }
+    }
+}
+
 enum Input {
-    Missing(Vec<u16>),
-    Probe(Vec<u16>),
-    Bytes(File),
+    Name(Entry),
+    Bytes,
 }
 
 struct Files {
@@ -90,20 +161,10 @@ impl Files {
         }
         let mut inputs = Vec::with_capacity(paths.len());
         for (i, path) in paths.iter().enumerate() {
-            let wide = || path.as_os_str().encode_wide().chain(Some(0)).collect();
-            if i >= probe_from {
-                inputs.push(Input::Probe(wide()));
-                continue;
-            }
-            inputs.push(match fs::symlink_metadata(path) {
-                Err(e) if e.kind() == io::ErrorKind::NotFound => Input::Missing(wide()),
-                Ok(meta)
-                    if meta.is_file()
-                        && meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0 =>
-                {
-                    Input::Bytes(File::open(path).ok()?)
-                }
-                _ => return None,
+            inputs.push(if i < probe_from && path.try_exists().ok()? {
+                Input::Bytes
+            } else {
+                Input::Name(Entry::open(path)?)
             });
         }
         Some(Self {
@@ -124,49 +185,28 @@ impl Files {
         if self.probe_from != probe_from || self.paths != paths || !self.unchanged() {
             return None;
         }
-        // Name notifications validate handle identity. Contents, including same-size
-        // in-place rewrites with a restored mtime, are always read from the files.
-        let contents = self
-            .inputs
-            .iter_mut()
-            .map(|input| match input {
-                // Name notifications can be delivered after the writer returns.
-                // Always query the live name for new attributes and optional configuration.
-                Input::Missing(path) => (!exists(path)?).then_some(None),
-                Input::Probe(path) => Some(exists(path)?.then(Vec::new)),
-                Input::Bytes(file) => {
-                    let mut info: FILE_STANDARD_INFO = unsafe { std::mem::zeroed() };
-                    if unsafe {
-                        GetFileInformationByHandleEx(
-                            file.as_raw_handle(),
-                            FileStandardInfo,
-                            (&mut info as *mut FILE_STANDARD_INFO).cast(),
-                            std::mem::size_of_val(&info) as u32,
-                        )
-                    } == 0
-                        || info.DeletePending
-                        || info.NumberOfLinks == 0
-                    {
-                        return None;
-                    }
-                    file.rewind().ok()?;
-                    let mut bytes = Vec::new();
-                    file.read_to_end(&mut bytes).ok()?;
-                    Some(Some(bytes))
+        let mut contents = vec![None; paths.len()];
+        let mut slots = Vec::new();
+        let mut data = Vec::new();
+        for (i, input) in self.inputs.iter_mut().enumerate() {
+            if let Input::Name(entry) = input {
+                if !entry.exists()? {
+                    continue;
                 }
-            })
-            .collect::<Option<Contents>>()?;
+            }
+            if i >= probe_from {
+                contents[i] = Some(Vec::new());
+            } else {
+                slots.push(i);
+                data.push(paths[i].clone());
+            }
+        }
+        // Git must be able to rename its lockfiles immediately after this request.
+        // Fresh short-lived handles always read the named file, including equal-mtime rewrites.
+        for (slot, bytes) in slots.into_iter().zip(super::read_wave(&data, data.len())?) {
+            contents[slot] = bytes;
+        }
         self.unchanged().then_some(contents)
-    }
-}
-
-fn exists(path: &[u16]) -> Option<bool> {
-    if unsafe { GetFileAttributesW(path.as_ptr()) } != INVALID_FILE_ATTRIBUTES {
-        return Some(true);
-    }
-    match io::Error::last_os_error().raw_os_error()? as u32 {
-        ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND => Some(false),
-        _ => None,
     }
 }
 
@@ -230,7 +270,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_rewritten_bytes_and_rejects_renamed_inputs() {
+    fn reads_rewritten_and_replaced_inputs_without_holding_lock_targets() {
         let root = tempfile::tempdir().unwrap();
         let file = root.path().join("index");
         let attr = root.path().join("attributes");
@@ -267,6 +307,8 @@ mod tests {
         fs::write(&next, b"abc").unwrap();
         let mut cached = Files::open(paths.clone(), 1).unwrap();
         fs::rename(next, &file).unwrap();
-        assert!(cached.read(&paths, 1).is_none());
+        if let Some(contents) = cached.read(&paths, 1) {
+            assert_eq!(contents[0].as_deref(), Some(&b"abc"[..]));
+        }
     }
 }

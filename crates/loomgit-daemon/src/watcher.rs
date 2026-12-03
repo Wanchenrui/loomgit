@@ -45,7 +45,13 @@ impl Roots {
             if path == dir.join("HEAD") {
                 return Some("head");
             }
-            if path == dir.join("packed-refs") || path.starts_with(dir.join("refs")) {
+            let refs = dir.join("refs");
+            if path == refs && path.is_dir() {
+                // Windows also reports the container when Git creates refs/loomgit.
+                // Its child events identify which reference actually changed.
+                return None;
+            }
+            if path == dir.join("packed-refs") || path.starts_with(refs) {
                 return Some("refs");
             }
         }
