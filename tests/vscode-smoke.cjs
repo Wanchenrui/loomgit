@@ -96,7 +96,15 @@ async function run() {
     const newPath = path.join(scratch,'worktree-ui')
     await work.locator('[data-section=shelves]').click()
     await work.getByPlaceholder('分身目录的绝对路径').fill(newPath)
-    await work.getByLabel('创建后在新窗口打开').check()
+    await work.getByLabel('创建后在新窗口打开').uncheck()
+    const addStarted=performance.now()
+    await work.getByRole('button',{name:'创建工作树',exact:true}).click()
+    const row=work.locator('[data-row]').filter({hasText:newPath})
+    await row.waitFor()
+    const worktreeAddMs=performance.now()-addStarted
+    assert.equal(fs.statSync(cache,{bigint:true}).mtimeNs,original)
+    assert.deepEqual(fs.readFileSync(cache),Buffer.from([0xff,0,1,2]))
+    await row.click()
     const observeWindow=()=>app.evaluate(({app})=>{
       const times={created:0,shown:0}
       globalThis.loomgitWorktreeWindowTimes=times
@@ -107,10 +115,11 @@ async function run() {
       })
     })
     await observeWindow()
-    await work.evaluate(()=>document.addEventListener('submit',()=>{window.loomgitWorktreeSubmitted=Date.now()},
+    const openButton=work.getByRole('button',{name:'在新窗口打开',exact:true})
+    await openButton.evaluate(button=>button.addEventListener('click',()=>{window.loomgitWorktreeSubmitted=Date.now()},
       {capture:true,once:true}))
     const started=Date.now()
-    await work.getByRole('button',{name:'创建工作树',exact:true}).click()
+    await openButton.click()
     const next=await timed(async()=> {
       const warning=await work.locator('.lg-alert, .lg-assets [role=alert]').first().textContent({timeout:80}).catch(()=>null)
       if(warning)throw Error(warning)
@@ -138,6 +147,8 @@ async function run() {
     const electronCreatedMs=events.created-submitted, electronShownMs=events.shown-submitted
     assert.equal(fs.statSync(cache,{bigint:true}).mtimeNs,original)
     assert.deepEqual(fs.readFileSync(cache),Buffer.from([0xff,0,1,2]))
+    console.log(JSON.stringify({mode,worktreeAddMs,electronShownMs,openWorktreeVisibleMs:electronShownMs,repositoryReadyMs:openWorktreeMs,cachePreserved:true}))
+    assert.ok(electronShownMs<2000,'Electron worktree window took '+electronShownMs+' ms')
     assert.equal(execFileSync('git',['-C',newPath,'rev-parse','HEAD'],{encoding:'utf8',windowsHide:true}),git('rev-parse','HEAD'))
     await next.close()
     await page.bringToFront()
@@ -161,7 +172,7 @@ async function run() {
       await page.bringToFront()
     }
     if(process.argv.includes('--worktrees-only')) {
-      console.log(JSON.stringify({mode,installed:true,nativeWindowMs,electronCreatedMs,electronShownMs,openWorktreeMs,cachePreserved:true,cli}));return
+      console.log(JSON.stringify({mode,installed:true,worktreeAddMs,openWorktreeVisibleMs:electronShownMs,nativeWindowMs,electronCreatedMs,electronShownMs,openWorktreeMs,cachePreserved:true,cli}));return
     }
     await work.locator('[data-section=changes]').click()
     const line = root.locator('.lg-code-line.add').filter({hasText:'selected line'})
@@ -198,7 +209,7 @@ async function run() {
         if (frame !== work && await frame.locator('.lg-repo-label').getAttribute('title',{timeout:300}).then(p=>p?.toLowerCase() === repo.toLowerCase()).catch(()=>false)) return frame
       }
     }, 'docked SCM workbench')
-    console.log(JSON.stringify({mode,installed:true,scmView:true,nativeWindowMs,electronCreatedMs,electronShownMs,openWorktreeMs,cachePreserved:true,shortcut:'Alt+G',handshake:true,staged:1,multilineCommit:true,externalRefresh:true,focusRestored:selection,cli,version:call('--version').split(/\s+/)[0]}))
+    console.log(JSON.stringify({mode,installed:true,scmView:true,worktreeAddMs,openWorktreeVisibleMs:electronShownMs,nativeWindowMs,electronCreatedMs,electronShownMs,openWorktreeMs,cachePreserved:true,shortcut:'Alt+G',handshake:true,staged:1,multilineCommit:true,externalRefresh:true,focusRestored:selection,cli,version:call('--version').split(/\s+/)[0]}))
   } catch(e) {
     console.error('VS Code acceptance failed:',e)
     for (const f of page?.frames() || []) {

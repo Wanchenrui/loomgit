@@ -12,7 +12,10 @@ use std::{
 };
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, WPARAM},
-    Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED},
+    Graphics::{
+        Dwm::{DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED},
+        Gdi::UpdateWindow,
+    },
     System::LibraryLoader::GetModuleHandleW,
     UI::{Input::KeyboardAndMouse::EnableWindow, WindowsAndMessaging::*},
 };
@@ -40,10 +43,12 @@ pub(crate) struct Startup(Mutex<Option<Picker>>);
 impl Startup {
     pub(crate) fn launch(desktop: Arc<Desktop>) -> Self {
         let (shown, window) = mpsc::channel();
+        let (interacted, interaction) = mpsc::channel();
         let thread = thread::spawn(move || {
             let dialog = Dialog {
                 desktop,
                 shown,
+                interacted,
                 ready: Cell::new(false),
                 browsing: Cell::new(false),
                 loaded: Cell::new(false),
@@ -61,7 +66,9 @@ impl Startup {
                 if hwnd.is_null() {
                     return None;
                 }
-                ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                ShowWindow(hwnd, SW_SHOWNORMAL);
+                UpdateWindow(hwnd);
+                SetForegroundWindow(hwnd);
                 PostMessageW(hwnd, INPUT_READY, 0, 0);
                 let mut message = std::mem::zeroed();
                 while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
@@ -78,13 +85,9 @@ impl Startup {
             }
             dialog.open.into_inner()
         });
-        // Start WebView2 after the picker has serviced its first queued message.
-        // Both keep their own event loop while the user enters a path.
         let window = window.recv().ok();
-        if let Some(handle) = window {
-            // Foreground activation may wait on the previous application. The picker
-            // continues dispatching keyboard and mouse input on its own thread.
-            unsafe { SetForegroundWindow(handle as HWND) };
+        if window.is_some() {
+            let _ = interaction.recv_timeout(std::time::Duration::from_millis(150));
         }
         Self(Mutex::new(Some(Picker { window, thread })))
     }
@@ -115,6 +118,7 @@ impl Startup {
 struct Dialog {
     desktop: Arc<Desktop>,
     shown: mpsc::Sender<isize>,
+    interacted: mpsc::Sender<()>,
     ready: Cell<bool>,
     browsing: Cell<bool>,
     loaded: Cell<bool>,
@@ -126,6 +130,7 @@ impl Dialog {
         if path.is_empty() || self.open.borrow().is_some() {
             return;
         }
+        let _ = self.interacted.send(());
         let desktop = self.desktop.clone();
         let frame =
             json!({"jsonrpc":"2.0","id":0,"method":"repository.open","params":{"repoPath":path}});
@@ -201,6 +206,7 @@ unsafe extern "system" fn dialog_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM
                 }
             }
             IDCANCEL => {
+                let _ = dialog.interacted.send(());
                 DestroyWindow(hwnd);
                 PostQuitMessage(IDCANCEL);
             }
@@ -213,6 +219,7 @@ unsafe extern "system" fn dialog_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM
             _ => return 0,
         },
         WM_CLOSE => {
+            let _ = dialog.interacted.send(());
             DestroyWindow(hwnd);
             PostQuitMessage(IDCANCEL);
         }

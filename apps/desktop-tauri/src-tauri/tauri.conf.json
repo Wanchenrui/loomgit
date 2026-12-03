@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "LoomGit",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "identifier": "com.loomgit.desktop",
   "build": {
     "beforeDevCommand": "pnpm run dev",
@@ -23,8 +23,8 @@
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: data: blob:; connect-src 'self' ipc: http://ipc.localhost; worker-src 'self' blob:; object-src 'none'; frame-src 'none'",
       "capabilities": [{
         "identifier": "main-window",
-        "windows": ["main"],
-        "permissions": ["core:default", "dialog:allow-open"]
+        "windows": ["main", "worktree-*"],
+        "permissions": ["core:default", "core:window:allow-close", "dialog:allow-open"]
       }]
     }
   },

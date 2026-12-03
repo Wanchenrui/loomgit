@@ -20,14 +20,10 @@ async function run(){
   await new Promise(resolve=>listener.listen(0,'127.0.0.1',resolve))
   const port=listener.address().port
   await new Promise(resolve=>listener.close(resolve))
-  const report=process.argv[4], trace=path.join(temp,'git-trace.jsonl'), startup=[]
+  const report=process.argv[4], trace=path.join(temp,'git-trace.jsonl')
   const child=spawn(path.resolve(process.argv[2]),[repo],{windowsHide:true,env:{...process.env,
     WEBVIEW2_USER_DATA_FOLDER:path.join(temp,'webview'),WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port,
-    LOOMGIT_STATE_DIR:path.join(temp,'state'),...(report ? {LOOMGIT_TRACE_STARTUP:'1',GIT_TRACE2_EVENT:trace} : {})}})
-  if(report) require('node:readline').createInterface({input:child.stderr}).on('line',line=>{
-    const match=/loomgit\.startup ([\w-]+) (\d+) us/.exec(line)
-    if(match)startup.push({stage:match[1],fromEntryMs:Number(match[2])/1000,observedAt:performance.now()})
-  })
+    LOOMGIT_STATE_DIR:path.join(temp,'state'),...(report ? {GIT_TRACE2_EVENT:trace} : {})}})
   let socket, linkedSocket
   async function until(fn,label) {
     const start=Date.now()
@@ -121,8 +117,25 @@ async function run(){
         finally { if(method) window.loomgitWorktreeTimings.push({method,start,end:performance.timeOrigin + performance.now()}) }
       }
     })()`)
-    const priorStages=startup.length, clickedAt=Date.now(), started=performance.now()
-    await until(()=>js("(()=>{const input=document.querySelector('.lg-assets input[name=path]:enabled');if(!input)return false;input.value="+JSON.stringify(linked)+";input.form.requestSubmit();return true})()"),'submit worktree form')
+    const clickedAt=Date.now(), addStarted=performance.now()
+    await js("document.querySelector('.lg-assets input[type=checkbox]:checked')?.click()")
+    await js("(()=>{const input=document.querySelector('.lg-assets input[name=path]');input.value="+JSON.stringify(linked)+";input.form.requestSubmit()})()")
+    const selectLinked = "(()=>{const row=[...document.querySelectorAll('[data-row]')].find(r=>r.querySelector('small')?.textContent.toLowerCase()==="+JSON.stringify(linked.toLowerCase())+");row?.click();return !!row})()"
+    await until(()=>js(selectLinked),'created worktree row')
+    const worktreeAddMs=performance.now()-addStarted
+    const checkCache=()=>{
+      assert.equal(fs.statSync(cache,{bigint:true}).mtimeNs,stamp)
+      assert.deepEqual(fs.readFileSync(cache),Buffer.from([0,22,33]))
+    }
+    checkCache()
+    const openButton="[...document.querySelectorAll('.lg-assets button')].find(b=>b.textContent==='在新窗口打开' && !b.disabled)"
+    await until(()=>js("!!("+openButton+")"),'open linked worktree button')
+    const nativeWindows="window.__TAURI_INTERNALS__.invoke('plugin:window|get_all_windows')"
+    const started=performance.now()
+    await js("("+openButton+").click()")
+    const label=await until(()=>js("(async()=>{const labels=await "+nativeWindows+";for(const label of labels)if(label.startsWith('worktree-') && await window.__TAURI_INTERNALS__.invoke('plugin:window|is_visible',{label}))return label})()"),'native linked window visible')
+    const visibleMs=performance.now()-started
+    const visibilityMethod='tauri.isVisible'
     const opened=await until(async()=>{
       const issue=await js("document.querySelector('.lg-alert')?.textContent || document.querySelector('.lg-assets [role=alert]')?.textContent")
       if(issue)throw Error(issue)
@@ -137,17 +150,12 @@ async function run(){
       linkedSocket.send(JSON.stringify({id:42,method:'Runtime.evaluate',params:{expression,returnByValue:true,awaitPromise:true}}))
       return reply
     }
-    let visibilityMethod
-    if(report) {
-      await until(async()=>{
-        visibilityMethod=await linkedRead(`(async()=>{try{return await window.__TAURI_INTERNALS__.invoke('plugin:window|is_visible',{label:'main'}) ? 'tauri.isVisible' : ''}catch{return document.visibilityState==='visible'?'document.visibilityState':''}})()`)
-        return !!visibilityMethod
-      },'visible linked window')
-    }
-    const visibleMs=performance.now()-started
+    const ownLabel="window.__TAURI_INTERNALS__.metadata.currentWindow.label"
+    assert.equal(await linkedRead(ownLabel),label)
+    assert.equal(await linkedRead("window.__TAURI_INTERNALS__.invoke('plugin:window|is_visible',{label:"+ownLabel+"})"),true)
     await until(async()=>(await linkedRead("document.querySelector('.lg-repo-label')?.title"))?.toLowerCase()===linked.toLowerCase(),'new window connected to linked repository')
     const repositoryReadyMs=performance.now()-started
-    assert.equal(fs.statSync(cache,{bigint:true}).mtimeNs,stamp);assert.deepEqual(fs.readFileSync(cache),Buffer.from([0,22,33]))
+    checkCache()
     if(report) {
       const events=fs.readFileSync(trace,'utf8').trim().split(/\r?\n/).map(line=>JSON.parse(line))
       const add=events.find(e=>e.event==='start' && e.argv.includes('worktree') && e.argv.includes('add'))
@@ -156,29 +164,29 @@ async function run(){
       const rpc=(await js("window.loomgitWorktreeTimings")).map(row=>({method:row.method,startMs:row.start-clickedAt,endMs:row.end-clickedAt}))
       const measured={rpc,capturedAt:new Date().toISOString(),sha256:require('node:crypto').createHash('sha256').update(fs.readFileSync(process.argv[2])).digest('hex'),
         gitStartMs:Date.parse(add.time)-clickedAt,gitDurationMs:exit.t_abs*1000,gitExitMs:Date.parse(exit.time)-clickedAt,
-        webViewTargetMs:windowMs,visibleMs,visibilityMethod,repositoryReadyMs,cachePreserved:true,
-        childStartup:startup.slice(priorStages).map(s=>({stage:s.stage,fromEntryMs:s.fromEntryMs,fromSubmitMs:s.observedAt-started}))}
+        worktreeAddMs,webViewTargetMs:windowMs,visibleMs,openWorktreeVisibleMs:visibleMs,visibilityMethod,repositoryReadyMs,cachePreserved:true}
       fs.writeFileSync(report,JSON.stringify(measured,null,2)+'\n')
       console.log(JSON.stringify(measured))
     }
+    assert.ok(visibleMs<2000, 'Native linked window took '+visibleMs.toFixed(1)+' ms')
+    await js("("+openButton+").click()")
+    await until(()=>js("!!document.querySelector('.lg-assets fieldset:not(:disabled)')"),'reopen completed')
+    assert.deepEqual((await js(nativeWindows)).sort(),['main',label].sort())
+    // Exercise the combined create-and-open action through the same rendered form.
+    const combined=path.join(temp,'combined')
+    await js("document.querySelector('.lg-assets input[type=checkbox]:not(:checked)')?.click()")
+    await js("(()=>{const input=document.querySelector('.lg-assets input[name=path]');input.value="+JSON.stringify(combined)+";input.form.requestSubmit()})()")
+    const combinedLabel=await until(()=>js("("+nativeWindows+").then(labels=>labels.find(l=>l!=='main' && l!=="+JSON.stringify(label)+"))"),'combined create and open')
+    assert.equal(git('-C',combined,'rev-parse','HEAD'),git('rev-parse','HEAD'))
+    checkCache()
+    await js("window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:"+JSON.stringify(combinedLabel)+"})")
     console.log('PASS desktop split stage and worktree window, new WebView in '+windowMs.toFixed(1)+' ms')
     console.log('PASS desktop CLI repository, selected line, multiline commit, discard, trash restore, CRLF and no final newline')
   } finally {
-    if(linkedSocket?.readyState===1) linkedSocket.send(JSON.stringify({id:99,method:'Runtime.evaluate',params:{expression:"window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:'main'})"}}))
+    if(linkedSocket?.readyState===1) linkedSocket.send(JSON.stringify({id:99,method:'Runtime.evaluate',params:{expression:"window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:window.__TAURI_INTERNALS__.metadata.currentWindow.label})"}}))
     linkedSocket?.close()
-    if(socket?.readyState===1) socket.send(JSON.stringify({id:100000,method:'Runtime.evaluate',params:{expression:"window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:'main'})"}}))
+    if(socket?.readyState===1) socket.send(JSON.stringify({id:100000,method:'Runtime.evaluate',params:{expression:"window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:window.__TAURI_INTERNALS__.metadata.currentWindow.label})"}}))
     socket?.close()
-    if (process.platform === 'win32' && child.pid) {
-      const closeLinked = `Get-CimInstance Win32_Process -Filter "ParentProcessId=$env:LOOMGIT_TEST_PARENT" |
-        Where-Object { $_.ExecutablePath -eq $env:LOOMGIT_TEST_EXE -and $_.CommandLine.Contains($env:LOOMGIT_TEST_LINKED) } |
-        ForEach-Object { $p=Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; if($p) {
-          [void]$p.CloseMainWindow(); if(!$p.WaitForExit(3000)){ $p.Kill(); $p.WaitForExit() }
-        }}`
-      execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',closeLinked],{
-        windowsHide:true,env:{...process.env,LOOMGIT_TEST_PARENT:String(child.pid),
-          LOOMGIT_TEST_EXE:path.resolve(process.argv[2]),LOOMGIT_TEST_LINKED:path.join(temp,'linked')}
-      })
-    }
     for(let i=0;child.exitCode===null && i<30;i++)await delay(100)
     if(child.exitCode===null)child.kill()
     try{fs.rmSync(temp,{recursive:true,force:true,maxRetries:10,retryDelay:180})}

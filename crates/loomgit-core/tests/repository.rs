@@ -271,7 +271,16 @@ fn repeated_preview_observes_editor_index_and_attribute_changes() {
     assert!(patch().contains("-old\n+one\n"));
     fs::write(&file, b"two\n").unwrap();
     assert!(patch().contains("-old\n+two\n"));
+    let index = repo.git_dir.join("index");
+    let meta = fs::metadata(&index).unwrap();
     git(cwd, &["add", "--", "code.txt"]);
+    assert_eq!(fs::metadata(&index).unwrap().len(), meta.len());
+    fs::File::options()
+        .write(true)
+        .open(&index)
+        .unwrap()
+        .set_modified(meta.modified().unwrap())
+        .unwrap();
     fs::write(&file, b"end\n").unwrap();
     assert!(patch().contains("-two\n+end\n"));
     fs::write(cwd.join(".gitattributes"), b"*.txt -diff\n").unwrap();
@@ -314,6 +323,35 @@ fn windows_line_endings_and_eol_attributes_match_git() {
             git(cwd, &["diff", "--full-index", "--", "code.txt"])
         );
     }
+}
+
+#[test]
+fn automatic_crlf_preserves_existing_index_crlf_and_nested_attributes() {
+    let root = tempfile::tempdir().unwrap();
+    let cwd = root.path();
+    git(cwd, &["init", "-b", "main"]);
+    git(cwd, &["config", "core.autocrlf", "false"]);
+    let dir = cwd.join("src");
+    fs::create_dir(&dir).unwrap();
+    let file = dir.join("code.txt");
+    fs::write(&file, b"old\r\n").unwrap();
+    git(cwd, &["add", "src/code.txt"]);
+    git(cwd, &["config", "core.autocrlf", "input"]);
+    let repo = Repository::open(cwd).unwrap();
+    let patch = || {
+        repo.inspect_diff(&json!({"kind":"worktree","path":"src/code.txt"}))
+            .unwrap()
+    };
+    fs::write(&file, b"new\r\n").unwrap();
+    assert_eq!(
+        patch()["text"],
+        git(cwd, &["diff", "--full-index", "--", "src/code.txt"])
+    );
+    let attr = dir.join(".gitattributes");
+    fs::write(&attr, "*.txt -diff\n").unwrap();
+    git(cwd, &["add", "src/.gitattributes"]);
+    fs::remove_file(attr).unwrap();
+    assert!(patch()["text"].as_str().unwrap().contains("Binary files"));
 }
 
 #[test]

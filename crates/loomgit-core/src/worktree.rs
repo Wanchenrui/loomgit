@@ -48,7 +48,7 @@ impl Repository {
                 .as_str()
                 .filter(|s| !s.is_empty())
                 .unwrap_or("HEAD");
-            let mut args = vec!["worktree", "add"];
+            let mut args = vec!["-c", "gc.auto=0", "worktree", "add"];
             let branch = p["branch"].as_str().filter(|s| !s.is_empty());
             let local = revision.strip_prefix("refs/heads/").unwrap_or(revision);
             let checkout = if let Some(branch) = branch {

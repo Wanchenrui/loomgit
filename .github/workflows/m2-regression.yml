@@ -23,27 +23,66 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Prepare the Linux release toolchain
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq musl-tools
+          rustup target add x86_64-unknown-linux-musl
+      - name: Build the Linux release daemon
+        if: runner.os == 'Linux'
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CFLAGS_x86_64_unknown_linux_musl: -Os -ffunction-sections -fdata-sections
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: z
+          CARGO_PROFILE_RELEASE_LTO: fat
+        run: |
+          linker="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld"
+          export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C linker=$linker -C link-self-contained=yes -C link-arg=--icf=all"
+          cargo build --release --locked -p loomgit-daemon --target x86_64-unknown-linux-musl
+          daemon="$PWD/target/x86_64-unknown-linux-musl/release/loomgit-daemon"
+          "$daemon" --version
+          test "$(stat -c %s "$daemon")" -lt 8000000
+          echo "LOOMGIT_DAEMON=$daemon" >> "$GITHUB_ENV"
+      - name: Build the Windows release daemon
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo build --release --locked -p loomgit-daemon
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $daemon = (Resolve-Path 'target/release/loomgit-daemon.exe').Path
+          if ((Get-Item $daemon).Length -ge 8000000) { throw 'Windows daemon exceeds 8 MB' }
+          "LOOMGIT_DAEMON=$daemon" >> $env:GITHUB_ENV
       - name: Run Rust regression tests
         run: cargo test --locked --no-fail-fast
-      - name: Build release daemon
-        id: daemon
-        if: ${{ !cancelled() }}
-        run: cargo build --release --locked -p loomgit-daemon
-      - name: Replay M1, M2 and M3 via stdio
-        if: ${{ !cancelled() && steps.daemon.outcome == 'success' }}
-        shell: pwsh
-        run: |
-          $env:LOOMGIT_DAEMON = (Resolve-Path (Join-Path 'target/release' $(if ($IsWindows) { 'loomgit-daemon.exe' } else { 'loomgit-daemon' }))).Path
-          if ((Get-Item $env:LOOMGIT_DAEMON).Length -ge 8000000) { throw 'Daemon exceeds 8 MB' }
-          node tests/run-native.cjs
-          exit $LASTEXITCODE
+      - name: Run original Electron and plan tests
+        run: node --test app/tests/git-workbench.test.cjs app/tests/updates.test.cjs tests/plan-m2.test.mjs
+      - name: Replay M1, M2 and M3 via the release daemon
+        run: node tests/run-native.cjs
       - name: Verify 100,055-commit history and Smartlog
-        if: ${{ !cancelled() && steps.daemon.outcome == 'success' }}
         shell: pwsh
         run: |
-          $env:LOOMGIT_DAEMON = (Resolve-Path (Join-Path 'target/release' $(if ($IsWindows) { 'loomgit-daemon.exe' } else { 'loomgit-daemon' }))).Path
-          node tests/history-m3.cjs
+          $env:LOOMGIT_HISTORY_FIXTURE = Join-Path $env:RUNNER_TEMP 'loomgit-history'
+          node tests/history-m3.cjs --create $env:LOOMGIT_HISTORY_FIXTURE
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked -p loomgit-core --lib first_page_phases -- --ignored
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/history-m3.cjs --query $env:LOOMGIT_HISTORY_FIXTURE history.json
           exit $LASTEXITCODE
-      - name: Run original Electron regression tests
-        if: ${{ !cancelled() }}
-        run: node --test app/tests/git-workbench.test.cjs app/tests/updates.test.cjs
+      - name: Measure the Linux release under fetch
+        if: runner.os == 'Linux'
+        env:
+          LOOMGIT_BENCH_SAMPLES: '1'
+        run: |
+          for n in 1 2 3 4; do
+            LOOMGIT_BENCH_CRLF=$((n == 4)) node tests/bench-native.cjs "$LOOMGIT_DAEMON" > "diff-$n.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: loomgit-linux-x64
+          retention-days: 1
+          path: |
+            target/x86_64-unknown-linux-musl/release/loomgit-daemon
+            history.json
+            diff-*.json

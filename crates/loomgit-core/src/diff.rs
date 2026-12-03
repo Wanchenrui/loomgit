@@ -274,10 +274,9 @@ fn tracked_patch(repo: &Repository, name: &str, expanded: bool) -> Option<Value>
             *start = now;
         }
     };
-    let native = repo.native(false).ok()?;
+    let (native, index) = repo.indexed().ok()?;
     mark("repository");
     let path = name.as_bytes().as_bstr();
-    let index = native.open_index().ok()?;
     let entry = index.entry_by_path_and_stage(path, Stage::Unconflicted)?;
     if !matches!(entry.mode, Mode::FILE | Mode::FILE_EXECUTABLE)
         || entry
@@ -288,10 +287,10 @@ fn tracked_patch(repo: &Repository, name: &str, expanded: bool) -> Option<Value>
     }
     mark("index");
     let location = repo.cwd.join(name);
-    if dunce::canonicalize(&location).ok()? != location {
+    let file = std::fs::File::open(&location).ok()?;
+    if !matches_location(&file, &location) {
         return None;
     }
-    let file = std::fs::File::open(location).ok()?;
     let meta = file.metadata().ok()?;
     if !meta.is_file() || meta.len() > MAX {
         return None;
@@ -304,21 +303,36 @@ fn tracked_patch(repo: &Repository, name: &str, expanded: bool) -> Option<Value>
         }
     }
     mark("open-file");
-    // Attribute-driven diff drivers, clean filters and encoding conversions use Git's full path.
-    let mut attrs = native
-        .attributes_only(&index, Source::WorktreeThenIdMapping)
-        .ok()?;
-    let mut matched =
-        attrs.selected_attribute_matches(["diff", "filter", "working-tree-encoding", "ident"]);
-    attrs
-        .at_entry(name, Some(entry.mode))
-        .ok()?
-        .matching_attributes(&mut matched);
-    if matched
-        .iter_selected()
-        .any(|m| !m.assignment.state.is_unspecified())
-    {
-        return None;
+    let mut eol_attrs = None;
+    if has_attribute_files(&native, &index, name) {
+        let mut attrs = native
+            .attributes_only(&index, Source::WorktreeThenIdMapping)
+            .ok()?;
+        let mut matched = attrs.selected_attribute_matches([
+            "diff",
+            "filter",
+            "working-tree-encoding",
+            "ident",
+            "text",
+            "eol",
+            "crlf",
+        ]);
+        attrs
+            .at_entry(name, Some(entry.mode))
+            .ok()?
+            .matching_attributes(&mut matched);
+        let mut selected = matched.iter_selected();
+        if selected
+            .by_ref()
+            .take(4)
+            .any(|m| !m.assignment.state.is_unspecified())
+        {
+            // Git handles custom diff drivers, filters, encodings and ident expansion.
+            return None;
+        }
+        if selected.any(|m| !m.assignment.state.is_unspecified()) {
+            eol_attrs = Some(attrs.detach());
+        }
     }
     mark("attributes");
     let mut new = Vec::with_capacity(meta.len() as usize);
@@ -328,17 +342,6 @@ fn tracked_patch(repo: &Repository, name: &str, expanded: bool) -> Option<Value>
     }
     let eol = loomgit_patch::eol(&new);
     let bom = new.starts_with(loomgit_patch::BOM);
-    if new.contains(&b'\r') {
-        // Compare the same bytes Git would store, including core.autocrlf and text/eol attributes.
-        let mut pipeline = gix::filter::Pipeline::new(&native, attrs.detach()).ok()?;
-        let mut clean = Vec::new();
-        pipeline
-            .convert_to_git(new.as_slice(), std::path::Path::new(name), &index)
-            .ok()?
-            .read_to_end(&mut clean)
-            .ok()?;
-        new = clean;
-    }
     mark("worktree-read");
     let cached = repo.last_blob.lock().ok()?.clone();
     let old = match cached {
@@ -353,6 +356,29 @@ fn tracked_patch(repo: &Repository, name: &str, expanded: bool) -> Option<Value>
             bytes
         }
     };
+    if let Some(attrs) = eol_attrs {
+        let mut pipeline = gix::filter::Pipeline::new(&native, attrs).ok()?;
+        let mut clean = Vec::new();
+        pipeline
+            .convert_to_git(new.as_slice(), std::path::Path::new(name), &index)
+            .ok()?
+            .read_to_end(&mut clean)
+            .ok()?;
+        new = clean;
+    } else if new.contains(&b'\r') && !old.contains_str(b"\r\n") {
+        let config = native.config_snapshot();
+        let auto = config.boolean("core.autocrlf") == Some(true)
+            || config
+                .string("core.autocrlf")
+                .is_some_and(|v| v.eq_ignore_ascii_case(b"input"));
+        if auto {
+            let stats = gix::filter::plumbing::eol::Stats::from_bytes(&new);
+            if stats.crlf > 0 && !stats.is_binary() {
+                // A non-binary buffer has no lone CR, so each CR belongs to a CRLF pair.
+                new.retain(|b| *b != b'\r');
+            }
+        }
+    }
     if old.as_ref() == new || !old.ends_with(b"\n") || !new.ends_with(b"\n") || old.contains(&0) {
         return None;
     }
@@ -385,4 +411,76 @@ fn tracked_patch(repo: &Repository, name: &str, expanded: bool) -> Option<Value>
     value["eol"] = json!(eol);
     value["binary"] = json!(false);
     Some(value)
+}
+
+fn has_attribute_files(native: &gix::Repository, index: &gix::index::File, name: &str) -> bool {
+    use gix::{attrs::Source, bstr::ByteSlice};
+    use std::path::Path;
+    let present = |path: &Path| path.try_exists().unwrap_or(true);
+    let permissions = &native.open_options().permissions.attributes;
+    for (enabled, source) in [
+        (permissions.git_binary, Source::GitInstallation),
+        (permissions.system, Source::System),
+    ] {
+        if enabled
+            && source
+                .storage_location(&mut gix::path::env::var)
+                .is_some_and(|p| present(&p))
+        {
+            return true;
+        }
+    }
+    let config = native.config_snapshot();
+    let global = match config.trusted_path("core.attributesFile") {
+        Some(Ok(p)) => Some(p),
+        Some(Err(_)) => return true,
+        None if permissions.git => Source::Git.storage_location(&mut gix::path::env::var),
+        None => None,
+    };
+    if global.is_some_and(|p| present(&p)) || present(&native.common_dir().join("info/attributes"))
+    {
+        return true;
+    }
+    let root = native.workdir().unwrap_or(native.git_dir());
+    Path::new(name).ancestors().skip(1).any(|dir| {
+        let attr = dir.join(".gitattributes");
+        let key = gix::path::to_unix_separators_on_windows(gix::path::into_bstr(&attr));
+        present(&root.join(&attr)) || index.entry_by_path(key.as_bstr()).is_some()
+    })
+}
+
+#[cfg(windows)]
+fn matches_location(file: &std::fs::File, expected: &std::path::Path) -> bool {
+    use std::{
+        ffi::OsString,
+        os::windows::{ffi::OsStringExt, io::AsRawHandle},
+        path::Path,
+    };
+    use windows_sys::Win32::Storage::FileSystem::GetFinalPathNameByHandleW;
+    let mut buf = vec![0; 260];
+    loop {
+        // The file owns this handle until the path check and subsequent read finish.
+        let len = unsafe {
+            GetFinalPathNameByHandleW(file.as_raw_handle(), buf.as_mut_ptr(), buf.len() as u32, 0)
+        } as usize;
+        if len == 0 {
+            return false;
+        }
+        if len < buf.len() {
+            let path = OsString::from_wide(&buf[..len]);
+            return dunce::simplified(Path::new(&path)) == expected;
+        }
+        buf.resize(len + 1, 0);
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn matches_location(file: &std::fs::File, expected: &std::path::Path) -> bool {
+    use std::os::fd::AsRawFd;
+    std::fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd())).is_ok_and(|p| p == expected)
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+fn matches_location(_: &std::fs::File, expected: &std::path::Path) -> bool {
+    dunce::canonicalize(expected).is_ok_and(|p| p == expected)
 }

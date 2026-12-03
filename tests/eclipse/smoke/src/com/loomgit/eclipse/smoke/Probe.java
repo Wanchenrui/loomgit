@@ -150,7 +150,7 @@ public final class Probe implements IStartup {
     }
     private void run() throws Exception {
         boolean egit = Boolean.getBoolean("loomgit.smoke.egit");
-        check("Product " + Platform.getProduct().getId() + " · Java " + System.getProperty("java.runtime.version"), Platform.getProduct() != null);
+        check("Product " + Platform.getProduct().getId() + " / Java " + System.getProperty("java.runtime.version"), Platform.getProduct() != null);
         check("EGit presence = " + egit, (Platform.getBundle("org.eclipse.egit.ui") != null) == egit);
         if (!egit) check("CDT target", Platform.getBundle("org.eclipse.cdt.core") != null);
         org.eclipse.core.runtime.preferences.IEclipsePreferences prefs = org.eclipse.core.runtime.preferences.InstanceScope.INSTANCE.getNode(ResourcesPlugin.PI_RESOURCES);
@@ -239,14 +239,23 @@ public final class Probe implements IStartup {
         String location = linked.toString().replace('\\','/').replace("'","\\'");
         js("document.querySelector('[data-section=shelves]').click(); return true");
         until("worktree creation form", () -> js("return !!document.querySelector('.lg-assets input[name=revision]:enabled')"));
+        js("document.querySelector('.lg-assets input[type=checkbox]:checked')?.click();return true");
+        long addStarted = System.nanoTime();
+        js("const input=document.querySelector('.lg-assets input[name=path]');input.value='"+location+"';input.form.requestSubmit();return true");
+        until("created linked worktree row", () -> js("const row=Array.from(document.querySelectorAll('[data-row]')).find(r=>r.querySelector('small')?.textContent.replaceAll('\\\\','/').toLowerCase()==='"+location.toLowerCase(java.util.Locale.ROOT)+"');row?.click();return !!row"));
+        long worktreeAddMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - addStarted);
+        check("worktreeAddMs=" + worktreeAddMs, Files.isRegularFile(linked.resolve(".git")));
+        check("Original object preserved after checkout", java.util.Arrays.equals(objectBytes, Files.readAllBytes(object)) && compiled.equals(Files.getLastModifiedTime(object)));
+        String openButton = "Array.from(document.querySelectorAll('.lg-assets button')).find(b=>b.textContent==='在新窗口打开' && !b.disabled)";
+        until("open linked worktree button", () -> js("return !!(" + openButton + ")"));
         long started = System.nanoTime();
         long[] windowMs = {0};
-        until("create linked worktree", () -> js("const input=document.querySelector('.lg-assets input[name=path]:enabled');if(!input)return false;input.value='"+location+"';input.form.requestSubmit();return true"));
+        js("(" + openButton + ").click();return true");
         until("host.openWorktree opened a native window for the linked checkout", () -> ui(() -> {
             for (IWorkbenchWindow opened : PlatformUI.getWorkbench().getWorkbenchWindows()) {
                 if (opened == window || opened.getActivePage() == null || opened.getActivePage().getInput() == null) continue;
                 Path input = opened.getActivePage().getInput().getAdapter(Path.class);
-                if (input != null && Files.isSameFile(input,linked) && Files.isRegularFile(linked.resolve(".git"))) {
+                if (input != null && opened.getShell().isVisible() && Files.isSameFile(input,linked)) {
                     windowMs[0] = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
                     opened.close();
                     window.getShell().forceActive();
@@ -256,7 +265,7 @@ public final class Probe implements IStartup {
             }
             return false;
         }));
-        check("Worktree native window opened in " + windowMs[0] + " ms", windowMs[0] >= 0);
+        check("openWorktreeVisibleMs=" + windowMs[0], windowMs[0] < 2000);
         check("Original Debug/main.o bytes and mtime preserved",
             java.util.Arrays.equals(objectBytes, Files.readAllBytes(object)) && compiled.equals(Files.getLastModifiedTime(object)));
         Shell overlay = ui(() -> browser.getShell());

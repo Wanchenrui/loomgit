@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<feature id="com.loomgit.eclipse.feature" label="LoomGit Workbench" version="0.6.0" provider-name="LoomGit">
+<feature id="com.loomgit.eclipse.feature" label="LoomGit Workbench" version="0.6.1" provider-name="LoomGit">
   <description>Review and stage original file bytes from the Eclipse workbench.</description>
   <plugin id="com.loomgit.eclipse.core" version="0.0.0" download-size="0" install-size="0" unpack="true"/>
   <plugin id="com.loomgit.eclipse.ui" version="0.0.0" download-size="0" install-size="0" unpack="false"/>

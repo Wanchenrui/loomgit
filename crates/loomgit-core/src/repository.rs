@@ -72,6 +72,13 @@ impl Repository {
             .native(refresh)
     }
 
+    pub(crate) fn indexed(&self) -> Result<(gix::Repository, Arc<gix::index::File>)> {
+        self.reads
+            .lock()
+            .map_err(|_| "仓库读取会话不可用。")?
+            .indexed()
+    }
+
     pub fn with_write<T>(&self, action: impl FnOnce() -> Result<T>) -> Result<T> {
         let _turn = self.writes.enter()?;
         // One OS-held lease also covers other LoomGit processes and linked worktrees.

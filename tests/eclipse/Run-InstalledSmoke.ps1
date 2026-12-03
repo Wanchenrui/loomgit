@@ -50,7 +50,7 @@ Invoke-ProbeGit add .gitignore sample.txt
 Invoke-ProbeGit commit -qm baseline
 [IO.File]::WriteAllText("$repo\sample.txt","base`nselected-add`nremaining-add`n",$fixture)
 $probeDirectory = if ($ProvisionProbe) { $run } else { Join-Path $installPath 'dropins' }
-$probeJar = Join-Path $probeDirectory 'com.loomgit.eclipse.smoke_0.6.0.jar'
+$probeJar = Join-Path $probeDirectory 'com.loomgit.eclipse.smoke_0.6.1.jar'
 & jar --create --file $probeJar --manifest "$probe\META-INF\MANIFEST.MF" -C $probe plugin.xml -C $classes com
 if ($LASTEXITCODE) { throw 'Probe bundle packaging failed' }
 if ($ProvisionProbe) { & "$PSScriptRoot\Install-SmokeProbe.ps1" -Install $installPath -ProbeJar $probeJar -RunDirectory $run }

@@ -127,6 +127,14 @@ for ($i = 0; $i -lt $Samples; $i++) {
         $resolved = (Resolve-Path -LiteralPath $profile).Path
         if ((Split-Path -Parent $resolved).TrimEnd('\') -ne $tempRoot.TrimEnd('\') -or
             (Split-Path -Leaf $resolved) -notmatch '^loomgit-cold-[0-9a-f]{32}$') { throw 'Unexpected benchmark profile path' }
+        $deadline = [DateTime]::UtcNow.AddSeconds(45)
+        do {
+            $children = @(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe' OR Name LIKE '%crashpad%.exe'" |
+                Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($resolved, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+            if (!$children.Count) { break }
+            if ([DateTime]::UtcNow -ge $deadline) { throw "WebView2 did not release benchmark profile $resolved" }
+            Start-Sleep -Milliseconds 100
+        } while ($true)
         for ($attempt = 0; $attempt -lt 30; $attempt++) {
             try { Remove-Item -LiteralPath $resolved -Recurse -Force; break }
             catch { if ($attempt -eq 29) { throw }; Start-Sleep -Milliseconds 150 }

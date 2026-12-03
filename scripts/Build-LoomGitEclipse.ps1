@@ -16,7 +16,7 @@ if (!$Daemon) {
     $Daemon = "$env:CARGO_TARGET_DIR\release\loomgit-daemon.exe"
 }
 $version = & $Daemon --version
-if ($LASTEXITCODE -or $version -notmatch '\b0\.6\.0\b') { throw "M3 daemon 0.6.0 required: $version" }
+if ($LASTEXITCODE -or $version -notmatch '\b0\.6\.1\b') { throw "M3 daemon 0.6.1 required: $version" }
 if ((Get-Item -LiteralPath $Daemon).Length -ge 8000000) { throw 'Windows daemon exceeds 8 MB' }
 $eclipse = Join-Path $loomWorkspace 'extensions\eclipse'
 $bin = Join-Path $eclipse 'com.loomgit.eclipse.core\bin'
@@ -109,10 +109,10 @@ try {
     Copy-Item -LiteralPath "$dist\assets","$dist\index.html" -Destination $web -Recurse -Force
     & mvn -B -ntp -f "$eclipse\pom.xml" "-Dloomgit.target=$TargetRepository" clean package
     if ($LASTEXITCODE) { throw 'Eclipse Tycho build failed' }
-    $archive = Get-Item "$eclipse\com.loomgit.eclipse.repository\target\com.loomgit.eclipse.repository-0.6.0.zip"
-    $publish = Join-Path $loomWorkspace 'dist\LoomGit-0.6.0-windows-x64'
+    $archive = Get-Item "$eclipse\com.loomgit.eclipse.repository\target\com.loomgit.eclipse.repository-0.6.1.zip"
+    $publish = Join-Path $loomWorkspace 'dist\LoomGit-0.6.1-windows-x64'
     New-Item -Force -ItemType Directory $publish | Out-Null
-    $output = Join-Path $publish 'loomgit-eclipse-p2-0.6.0.zip'
+    $output = Join-Path $publish 'loomgit-eclipse-p2-0.6.1.zip'
     Copy-Item -LiteralPath $archive.FullName -Destination $output -Force
     Get-FileHash -LiteralPath $output
 } finally { Pop-Location }

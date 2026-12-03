@@ -3,6 +3,7 @@ node_modules/
 dist/
 /extensions/web/release-*/
 *.tsbuildinfo
+.tycho-consumer-pom.xml
 /apps/desktop-tauri/src-tauri/gen/
 
 /LoomGit-织仓-v0.1.0-源码/

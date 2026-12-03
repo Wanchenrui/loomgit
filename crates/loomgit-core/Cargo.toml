@@ -1,6 +1,6 @@
 [package]
 name = "loomgit-core"
-version = "0.6.0"
+version = "0.6.1"
 edition = "2021"
 
 [dependencies]
@@ -15,3 +15,6 @@ uuid = { version = "1", features = ["v4"] }
 dunce = "1"
 command-group = "5.0.1"
 fs2 = "0.4"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }

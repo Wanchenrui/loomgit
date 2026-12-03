@@ -3,7 +3,9 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import re
 import struct
+import tomllib
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
@@ -20,23 +22,34 @@ def embedded(archive, suffix):
     return archive.read(names[0])
 
 
+def verify_sums(folder, files):
+    expected = {name: digest(data) for name, data in files.items()}
+    entries = {}
+    for line in (folder / "SHA256SUMS.txt").read_text("utf-8-sig").splitlines():
+        checksum, name = line.split(maxsplit=1)
+        name = name.lstrip("*")
+        assert name not in entries, name
+        entries[name] = checksum.lower()
+    assert entries == expected, folder
+
+
 def verify(folder):
-    names = ("loomgit-daemon.exe", "LoomGit_0.6.0_x64-setup.exe",
-             "loomgit-vscode-0.6.0.vsix", "loomgit-eclipse-p2-0.6.0.zip")
+    names = ("loomgit-daemon.exe", "LoomGit_0.6.1_x64-setup.exe",
+             "loomgit-vscode-0.6.1.vsix", "loomgit-eclipse-p2-0.6.1.zip")
     files = {name: (folder / name).read_bytes() for name in names}
     win, desktop, vsix, site = files.values()
     assert win[:2] == desktop[:2] == b"MZ"
-    assert b"loomgit-daemon 0.6.0" in win and len(win) < 8_000_000
+    assert b"loomgit-daemon 0.6.1" in win and len(win) < 8_000_000
     with zipfile.ZipFile(io.BytesIO(vsix)) as extension:
-        assert json.loads(extension.read("extension/package.json"))["version"] == "0.6.0"
+        assert json.loads(extension.read("extension/package.json"))["version"] == "0.6.1"
         assert embedded(extension, "/loomgit-daemon.exe") == win
     classes = {}
     with zipfile.ZipFile(io.BytesIO(site)) as repository:
         with zipfile.ZipFile(io.BytesIO(repository.read("content.jar"))) as metadata:
             root = ET.fromstring(metadata.read("content.xml"))
-            assert root.find(".//unit[@id='com.loomgit.eclipse.feature.feature.group'][@version='0.6.0']") is not None
+            assert root.find(".//unit[@id='com.loomgit.eclipse.feature.feature.group'][@version='0.6.1']") is not None
         for plugin in ("core", "ui", "egit.bridge"):
-            name = f"plugins/com.loomgit.eclipse.{plugin}_0.6.0.jar"
+            name = f"plugins/com.loomgit.eclipse.{plugin}_0.6.1.jar"
             with zipfile.ZipFile(io.BytesIO(repository.read(name))) as bundle:
                 majors = [struct.unpack_from(">H", bundle.read(entry), 6)[0]
                           for entry in bundle.namelist() if entry.endswith(".class")]
@@ -46,8 +59,20 @@ def verify(folder):
                     assert bundle.read("bin/win32-x86_64/loomgit-daemon.exe") == win
                     linux = bundle.read("bin/linux-x86_64/loomgit-daemon")
                     assert linux[:6] == b"\x7fELF\x02\x01" and struct.unpack_from("<H", linux, 18)[0] == 62
-                    assert b"loomgit-daemon 0.6.0" in linux and len(linux) < 8_000_000
-    return {"version": "0.6.0", "assets": {name: {"bytes": len(data), "sha256": digest(data)}
+                    assert b"loomgit-daemon 0.6.1" in linux and len(linux) < 8_000_000
+    linux_dir = folder.parent / "LoomGit-0.6.1-linux-x64"
+    assert (linux_dir / "loomgit-daemon").read_bytes() == linux
+    verify_sums(folder, files)
+    verify_sums(linux_dir, {"loomgit-daemon": linux})
+    root = Path(__file__).resolve().parents[1]
+    packages = {p["name"] for p in tomllib.loads((root / "Cargo.lock").read_text("utf-8"))["package"]}
+    for manifest in ("package.json", "apps/desktop-tauri/package.json", "packages/ui-kit/package.json",
+                     "extensions/web/package.json", "extensions/vscode/package.json"):
+        packages.update(json.loads((root / manifest).read_text("utf-8")).get("dependencies", {}))
+    ai = sorted(p for p in packages if re.search(
+        r"(^|[-/@_])(openai|anthropic|ollama|langchain|llama|candle|transformers|hf-hub|onnxruntime)([-/@_]|$)", p, re.I))
+    assert not ai, ai
+    return {"version": "0.6.1", "aiDependencies": ai, "dependencyNamesChecked": len(packages), "assets": {name: {"bytes": len(data), "sha256": digest(data)}
             for name, data in files.items()}, "p2LinuxDaemon": {"bytes": len(linux), "sha256": digest(linux)},
             "p2ClassMajor": 55, "classCounts": classes}
 
