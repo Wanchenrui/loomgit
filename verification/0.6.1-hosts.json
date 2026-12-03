@@ -1,0 +1,170 @@
+{
+  "version": "0.6.1",
+  "scope": "候选安装件实测。最终包按发布指令停止后续宿主测试。",
+  "tauri": {
+    "rpc": [
+      {
+        "method": "worktree.add",
+        "startMs": 5.5,
+        "endMs": 750.10009765625
+      },
+      {
+        "method": "repository.snapshot",
+        "startMs": 750.2001953125,
+        "endMs": 1112.10009765625
+      },
+      {
+        "method": "changelist.list",
+        "startMs": 1116.10009765625,
+        "endMs": 1119.300048828125
+      },
+      {
+        "method": "host.openWorktree",
+        "startMs": 1160.7001953125,
+        "endMs": 1656.5
+      }
+    ],
+    "capturedAt": "2026-12-03T06:40:08.212Z",
+    "sha256": "6609b93b09f23798630aea5d64ef03a284ff5389f1d7cca93351fb4cdc237c9a",
+    "gitStartMs": 202,
+    "gitDurationMs": 555.905,
+    "gitExitMs": 736,
+    "worktreeAddMs": 1154.6513999999988,
+    "webViewTargetMs": 538.1941000000006,
+    "visibleMs": 534.4662000000026,
+    "openWorktreeVisibleMs": 534.4662000000026,
+    "visibilityMethod": "tauri.isVisible",
+    "repositoryReadyMs": 1051.4951,
+    "cachePreserved": true
+  },
+  "vscode": [
+    {
+      "mode": "standalone",
+      "worktreeAddMs": 1411.8577999999998,
+      "electronShownMs": 21,
+      "openWorktreeVisibleMs": 21,
+      "repositoryReadyMs": 3694,
+      "cachePreserved": true,
+      "complete": false,
+      "unfinished": "Escape 后的编辑器焦点检查超时。已调整探针，停止测试前尚未复跑。"
+    },
+    {
+      "mode": "builtin",
+      "installed": true,
+      "scmView": true,
+      "worktreeAddMs": 1451.2257000000009,
+      "openWorktreeVisibleMs": 95,
+      "nativeWindowMs": 337,
+      "electronCreatedMs": 46,
+      "electronShownMs": 95,
+      "openWorktreeMs": 4195,
+      "cachePreserved": true,
+      "shortcut": "Alt+G",
+      "handshake": true,
+      "staged": 1,
+      "multilineCommit": true,
+      "externalRefresh": true,
+      "focusRestored": "Ln 2, Col 3",
+      "version": "1.148.0",
+      "complete": true
+    }
+  ],
+  "vscodeCandidate": {
+    "buildRevision": "d398b11",
+    "vsixSha256": "dbf13016367ce632edd8b0b436e3e33f77996a2e045e8374c569514ed82cf865"
+  },
+  "selectorDiagnostics": {
+    "requestedSamples": 15,
+    "completedSamples": 3,
+    "medianMs": 377.01,
+    "raw": {
+      "mode": "Native",
+      "executable": "C:\\Users\\MWSX0003\\AppData\\Local\\LoomGit\\loomgit-desktop.exe",
+      "results": [
+        {
+          "sample": 1,
+          "processStartedMs": 438.17,
+          "selectorMs": 553.11,
+          "page": {
+            "observedReactMs": 3332,
+            "navigationMs": 3243,
+            "domMs": 3275,
+            "reactCommitMs": 3281,
+            "repositoryVisibleMs": 3468,
+            "version": "0.6.1",
+            "verifiedFile": "sample.txt"
+          },
+          "stages": [
+            "loomgit.startup entry 576 us",
+            "loomgit.startup native-dialog-init 36115 us",
+            "loomgit.startup native-dialog-shown 62211 us",
+            "loomgit.startup native-input-ready 161569 us",
+            "loomgit.startup tauri-run 179340 us",
+            "loomgit.startup webview-created 2796876 us",
+            "loomgit.startup navigation-start 2804293 us",
+            "loomgit.startup navigation-end 2823842 us",
+            "loomgit.startup react-ready 2884402 us"
+          ]
+        },
+        {
+          "sample": 2,
+          "processStartedMs": 274.31,
+          "selectorMs": 377.01,
+          "page": {
+            "observedReactMs": 2693,
+            "navigationMs": 2609,
+            "domMs": 2641,
+            "reactCommitMs": 2647,
+            "repositoryVisibleMs": 2927,
+            "version": "0.6.1",
+            "verifiedFile": "sample.txt"
+          },
+          "stages": [
+            "loomgit.startup entry 10 us",
+            "loomgit.startup native-dialog-init 7132 us",
+            "loomgit.startup native-dialog-shown 63409 us",
+            "loomgit.startup native-input-ready 138121 us",
+            "loomgit.startup tauri-run 151675 us",
+            "loomgit.startup webview-created 2323316 us",
+            "loomgit.startup navigation-start 2331039 us",
+            "loomgit.startup navigation-end 2349672 us",
+            "loomgit.startup react-ready 2400125 us"
+          ]
+        },
+        {
+          "sample": 3,
+          "processStartedMs": 37.86,
+          "selectorMs": 129.42,
+          "page": {
+            "observedReactMs": 2567,
+            "navigationMs": 2458,
+            "domMs": 2514,
+            "reactCommitMs": 2522,
+            "repositoryVisibleMs": 2867,
+            "version": "0.6.1",
+            "verifiedFile": "sample.txt"
+          },
+          "stages": [
+            "loomgit.startup entry 11 us",
+            "loomgit.startup native-dialog-init 18994 us",
+            "loomgit.startup native-dialog-shown 43277 us",
+            "loomgit.startup native-input-ready 105588 us",
+            "loomgit.startup tauri-run 117613 us",
+            "loomgit.startup webview-created 2400592 us",
+            "loomgit.startup navigation-start 2421425 us",
+            "loomgit.startup navigation-end 2444328 us",
+            "loomgit.startup react-ready 2495407 us"
+          ]
+        }
+      ]
+    }
+  },
+  "finalEclipseWindowsMeasured": [],
+  "pendingHosts": [
+    "Eclipse 4.32 EGit",
+    "Eclipse 4.32 CDT",
+    "Renesas e² studio",
+    "NovoStudio"
+  ],
+  "finalWebviewGraphMeasured": false
+}

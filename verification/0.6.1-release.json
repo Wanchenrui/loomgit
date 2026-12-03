@@ -1,0 +1,44 @@
+{
+  "version": "0.6.1",
+  "aiDependencies": [],
+  "dependencyNamesChecked": 520,
+  "assets": {
+    "loomgit-daemon.exe": {
+      "bytes": 7585792,
+      "sha256": "59c164979dcb47884e69374bd96b04018bf74ccb36255bff8272f067d20a7f50"
+    },
+    "LoomGit_0.6.1_x64-setup.exe": {
+      "bytes": 4475400,
+      "sha256": "da3063c75719265f3e84dc74043f5a19d16284ac7b146c1930c5f63f15cd045b"
+    },
+    "loomgit-vscode-0.6.1.vsix": {
+      "bytes": 4101468,
+      "sha256": "effafaa93c3bfe4c9d0f30302d72ca279af9fd88169af03496b8b94a2ace6d5f"
+    },
+    "loomgit-eclipse-p2-0.6.1.zip": {
+      "bytes": 7675913,
+      "sha256": "a66f009cfb42a9b9805db31dee468ca05a9b61cd2afe50a7cbc584aeb28d97c1"
+    }
+  },
+  "p2LinuxDaemon": {
+    "bytes": 6813424,
+    "sha256": "76f70400ff2825d81a22c3d85cea17f6464a2286760a3bf7c05e7f3daf392cb0"
+  },
+  "p2ClassMajor": 55,
+  "classCounts": {
+    "core": 4,
+    "ui": 13,
+    "egit.bridge": 1
+  },
+  "sourceCommit": "e6ae7e78bf4b1bb6ae86eaaac855f8969f00855a",
+  "linuxBuild": "https://github.com/Wanchenrui/loomgit/actions/runs/47056631909",
+  "regressionCommit": "2e437e77ec0514c928ed94fad0098b575cab14c9",
+  "p2Packaging": "Tycho 构建的 Java bundle 保留原字节码。替换两个发行 daemon，并同步 artifacts.jar 和 artifacts.xml.xz 的大小及三种校验和。",
+  "windowsDirectory": "dist/LoomGit-0.6.1-windows-x64",
+  "linuxDirectory": "dist/LoomGit-0.6.1-linux-x64",
+  "checksumsAsset": {
+    "name": "SHA256SUMS.txt",
+    "bytes": 366,
+    "sha256": "155cf722f0eb403834ac2fd3ea5d1aa529e7d0aee195b5a963c2b109880d1337"
+  }
+}

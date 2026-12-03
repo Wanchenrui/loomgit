@@ -1,0 +1,89 @@
+{
+  "nodeGroups": [
+    18,
+    10,
+    10,
+    14
+  ],
+  "name": "regression (windows-2022)",
+  "jobId": 144076814037,
+  "rustPassed": 46,
+  "steps": [
+    {
+      "name": "Set up job",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/checkout@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/setup-node@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Prepare the Linux release toolchain",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "Build the Linux release daemon",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "Run actions/upload-artifact@v4",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "Build the Windows release daemon",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run Rust regression tests",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run original Electron and plan tests",
+      "conclusion": "success"
+    },
+    {
+      "name": "Replay M1, M2 and M3 via the release daemon",
+      "conclusion": "success"
+    },
+    {
+      "name": "Verify 100,055-commit history and Smartlog",
+      "conclusion": "success"
+    },
+    {
+      "name": "Measure the Linux release under fetch",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "Run actions/upload-artifact@v4",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "Post Run actions/setup-node@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Post Run actions/checkout@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Complete job",
+      "conclusion": "success"
+    }
+  ],
+  "status": "success",
+  "nodePassed": 52,
+  "version": "0.6.1",
+  "revision": "2e437e77ec0514c928ed94fad0098b575cab14c9",
+  "workflow": "https://github.com/Wanchenrui/loomgit/actions/runs/47055235115",
+  "nodeSuites": [
+    "baseline and plan",
+    "M1",
+    "M2",
+    "M3"
+  ],
+  "finalCodeRevision": "e6ae7e78bf4b1bb6ae86eaaac855f8969f00855a"
+}
