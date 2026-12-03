@@ -79,9 +79,9 @@ fn compiler(dir: &Path) -> cc::Build {
     cc
 }
 
-fn read_grammar(path: &Path) -> String {
+fn read_grammar(path: &Path, marker: &str) -> String {
     if let Ok(source) = fs::read_to_string(path) {
-        if source.contains("static const TSLanguage language =") {
+        if source.contains(marker) {
             return source;
         }
     }
@@ -121,7 +121,7 @@ fn read_grammar(path: &Path) -> String {
             panic!("unexpected grammar diff record");
         }
     }
-    if source.contains("static const TSLanguage language =") {
+    if source.contains(marker) {
         source
     } else {
         archived_grammar(path)
@@ -224,7 +224,7 @@ fn compile_stream(dir: &Path, object: &Path, source: &str) {
 fn compact(name: &str, dir: &Path, out: &Path) -> String {
     let parser = dir.join("parser.c");
     // Use target-specific sizeof and bitfield layout even when the host cross-compiles.
-    let source = read_grammar(&parser);
+    let source = read_grammar(&parser, "static const TSLanguage language =");
     let original = out.join(format!("tables_{name}.o"));
     compile_stream(dir, &original, &source);
     let bytes = fs::read(&original).unwrap();
@@ -293,7 +293,9 @@ fn compact(name: &str, dir: &Path, out: &Path) -> String {
     cc.object(&compact_object);
     let scanner = dir.join("scanner.c");
     if scanner.is_file() {
-        cc.file(scanner);
+        let object = out.join(format!("scanner_{name}.o"));
+        compile_stream(dir, &object, &read_grammar(&scanner, "#include"));
+        cc.object(object);
     }
     cc.compile(&format!("loomgit_{name}"));
     let zip = miniz_oxide::deflate::compress_to_vec_zlib(&packed, 9);
