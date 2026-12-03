@@ -1,0 +1,40 @@
+{
+  "version": "0.8.0",
+  "embeddedPluginSha256": "aaba5480dab66f407e2a61e35082e7e1818cbf40c3682d0a4f712c589bb96615",
+  "aiDependencies": [],
+  "dependencyNamesChecked": 1074,
+  "assets": {
+    "loomgit-daemon.exe": {
+      "bytes": 7155200,
+      "sha256": "f7d56340254f8b1398de8ce418da29b23de9af44022b92814ecc51aaaa86b006"
+    },
+    "LoomGit_0.8.0_x64-setup.exe": {
+      "bytes": 4779925,
+      "sha256": "3f954dad278212c81306ec0da13c6aaaba974a6aa96433e2e94581f658e46f4e"
+    },
+    "loomgit-vscode-0.8.0.vsix": {
+      "bytes": 4087697,
+      "sha256": "8242ca012a8b386e25a33e977d3dac3623802635521eb5d6de28e913c7414b05"
+    },
+    "loomgit-eclipse-p2-0.8.0.zip": {
+      "bytes": 7980798,
+      "sha256": "7d4c4667313c6a34fd24d73ff7b053e9d1ed3b09542089e3d7f6ddc380800a81"
+    }
+  },
+  "p2LinuxDaemon": {
+    "bytes": 7094000,
+    "sha256": "9998ab1d0b357568b19d195bf713adb10a54a5e2165bdd25d060f6096d59dd79"
+  },
+  "p2ClassMajor": 55,
+  "classCounts": {
+    "core": 4,
+    "ui": 14,
+    "egit.bridge": 1
+  },
+  "dependencyClassMajors": {
+    "plugins/com.google.gson_2.11.0.jar": [
+      51,
+      53
+    ]
+  }
+}

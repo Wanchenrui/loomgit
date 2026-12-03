@@ -6,6 +6,7 @@ const {chromium} = require('playwright-core')
 
 async function run() {
   const web = path.resolve(process.argv[2] || 'extensions/web/release-0.8.0')
+  const viewport = {width:Number(process.env.LOOMGIT_TEST_VIEWPORT_WIDTH || 1130),height:850}
   const repoPath = 'D:/fixture/board'
   const sha = 'a'.repeat(40)
   const snap = {path: repoPath, name:'board', currentBranch:'feature', detached:false, head:sha, defaultRemote:'origin', commits:[],
@@ -34,7 +35,7 @@ async function run() {
   }
   const browser = await chromium.launch({headless:true,...(process.env.LOOMGIT_BROWSER && {executablePath:process.env.LOOMGIT_BROWSER})})
   try {
-    const page = await browser.newPage({viewport:{width:1130,height:850}})
+    const page = await browser.newPage({viewport})
     page.setDefaultTimeout(15000)
     const exceptions = []
     page.on('pageerror',e=>exceptions.push(String(e)))
@@ -60,9 +61,15 @@ async function run() {
     await button('原始文本').click()
     await page.getByRole('button',{name:'并排'}).waitFor()
     assert.equal(await page.getByRole('table',{name:'RCC 时钟树'}).count(),0)
+    await page.getByText('RCC.PLL=84',{exact:false}).last().waitFor()
     await button('语义视图').click()
     await page.getByRole('cell',{name:'84',exact:true}).waitFor()
     assert.equal(calls.filter(f=>f.method.startsWith('forge.')).length,0)
+    if (viewport.width <= 560) {
+      const sections = await page.locator('.lg-stack [data-section]').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().top))
+      assert.equal(sections.length,6)
+      assert.equal(new Set(sections).size,1)
+    }
     await page.keyboard.press('6')
     await page.getByText('gitlab.test/group/sub/board',{exact:true}).waitFor()
     await page.getByText('插件管理',{exact:true}).first().click()
@@ -104,7 +111,7 @@ async function run() {
     await page.getByText('feature：分支保护阻止此操作',{exact:true}).waitFor()
     assert(await button('执行同步发布').isDisabled())
     assert.deepEqual(exceptions,[])
-    console.log(JSON.stringify({rpcPeer:'fixture',semanticSwitch:true,explicitTrust:true,reviewNavigation:true,suggestion:true,
+    console.log(JSON.stringify({rpcPeer:'fixture',viewport:page.viewportSize(),rawPatch:true,semanticSwitch:true,explicitTrust:true,reviewNavigation:true,suggestion:true,
       pipelineJobs:true,worktreeCheckout:true,protectedPlan:true,ordinaryViewForgeCalls:0,pageErrors:exceptions}))
   } finally { await browser.close() }
 }

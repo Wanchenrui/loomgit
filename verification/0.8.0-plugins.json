@@ -1,54 +1,150 @@
 {
   "version": "0.8.0",
-  "platform": "windows-x64",
-  "date": "2026-12-03",
+  "source": "13f0886c48943e0d5c686ee6a19c92e0d8845209",
   "guest": {
-    "format": "wasm32-unknown-unknown",
-    "bytes": 123339,
-    "sha256": "5fc61351e5bd85c11b9219d34a89760d3a2f6131be6b49e06f4f5fe42bc9efa2"
+    "target": "wasm32v1-none",
+    "isa": "WebAssembly MVP",
+    "bytes": 103855,
+    "sha256": "aaba5480dab66f407e2a61e35082e7e1818cbf40c3682d0a4f712c589bb96615",
+    "reproducedFromSource": true
   },
-  "host": {
-    "command": "cargo test -p loomgit-plugin-host --release --test plugins -- --nocapture",
-    "passed": 5,
-    "failed": 0,
-    "fuelExhaustionMs": 86.9769,
-    "memoryGrowthRefused": true,
-    "undeclaredImportRefused": true,
-    "repositoryTrustRevokedAfterByteChange": true,
-    "limits": {
-      "memoryBytes": 16777216,
-      "thirdPartyFuel": 200000
+  "engine": {
+    "interpreter": "wasmi 0.13.2",
+    "fuelMeter": "wasm-instrument 0.4.0",
+    "memoryBytes": 16777216,
+    "thirdPartyFuel": 24000,
+    "sourceCFilesByDependency": {
+      "hostInterpreter": {
+        "autocfg@1.5.1": 0,
+        "downcast-rs@1.2.1": 0,
+        "libm@0.2.16": 0,
+        "memory_units@0.4.0": 0,
+        "num-bigint@0.4.8": 0,
+        "num-integer@0.1.47": 0,
+        "num-rational@0.4.2": 0,
+        "num-traits@0.2.19": 0,
+        "parity-wasm@0.45.0": 0,
+        "wasm-instrument@0.4.0": 0,
+        "wasmi@0.13.2": 0,
+        "wasmi-validation@0.5.0": 0,
+        "wasmi_core@0.2.1": 0
+      },
+      "wasmGuest": {
+        "cfg-if@1.0.5": 0,
+        "dlmalloc@0.2.14": 0,
+        "itoa@1.0.19": 0,
+        "memchr@2.8.3": 0,
+        "roxmltree@0.21.2": 0,
+        "serde_core@1.0.229": 0,
+        "serde_json@1.0.154": 0,
+        "zmij@1.0.23": 0
+      }
     }
   },
-  "stdio": {
-    "source": "7de38611b1130ff5fab95453dca2bae485aa4f83",
-    "daemonBytes": 7823872,
-    "daemonSha256": "322a73791cf41d0d3d2fe9fa521c12f892247972f39aca08994453123d249bfb",
-    "command": "node --test tests/plugins-m4.test.cjs",
-    "passed": 2,
-    "failed": 0,
-    "durationMs": 21593.6477,
+  "linux": {
+    "url": "https://github.com/Wanchenrui/loomgit/actions/runs/47093496082/job/144208280616",
+    "size": {
+      "source": "13f0886c48943e0d5c686ee6a19c92e0d8845209",
+      "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+      "target": "x86_64-unknown-linux-musl",
+      "flags": "-C linker=/home/runner/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld -C link-self-contained=yes -C link-arg=--icf=all",
+      "full": {
+        "bytes": 7094000,
+        "sha256": "9998ab1d0b357568b19d195bf713adb10a54a5e2165bdd25d060f6096d59dd79"
+      },
+      "withoutPluginHost": {
+        "bytes": 6642064,
+        "sha256": "000f3c9f9f3245dd3bd7f8006888313c682a77e152658d4ef272be97ac03ead4"
+      },
+      "incrementBytes": 451936
+    },
+    "stagedRpcMs": {
+      "fuel": 10.816,
+      "linearBounds": 7.464,
+      "memoryGrowth": 7.928,
+      "undeclaredImport": 6.536
+    },
+    "packedGuest": {
+      "sha256": "9998ab1d0b357568b19d195bf713adb10a54a5e2165bdd25d060f6096d59dd79",
+      "bytes": 7094000,
+      "guestSha256": "aaba5480dab66f407e2a61e35082e7e1818cbf40c3682d0a4f712c589bb96615",
+      "offset": 1425373,
+      "uncompressedBytes": 103855,
+      "zlibBytes": 44882
+    }
+  },
+  "windows": {
+    "url": "https://github.com/Wanchenrui/loomgit/actions/runs/47093496082/job/144208280970",
+    "size": {
+      "source": "13f0886c48943e0d5c686ee6a19c92e0d8845209",
+      "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+      "target": "x86_64-pc-windows-gnu",
+      "flags": "-C link-self-contained=yes -C linker-flavor=ld.lld -C linker=C:\\Users\\runneradmin\\.rustup\\toolchains\\stable-x86_64-pc-windows-gnu\\lib\\rustlib\\x86_64-pc-windows-gnu\\bin\\rust-lld.exe",
+      "full": {
+        "bytes": 7100928,
+        "sha256": "53754a3bb222df1f6e57f5161df5fed771258d0b1ae71c20ad2c3eb349c3f291"
+      },
+      "withoutPluginHost": {
+        "bytes": 6670336,
+        "sha256": "736487701aaa9982d1af78d7a66175baa88fb910d330555164dfa17f1f662d29"
+      },
+      "incrementBytes": 430592
+    },
+    "stagedRpcMs": {
+      "fuel": 5.253,
+      "linearBounds": 2.775,
+      "memoryGrowth": 2.992,
+      "undeclaredImport": 1.976
+    },
+    "packedGuest": {
+      "sha256": "53754a3bb222df1f6e57f5161df5fed771258d0b1ae71c20ad2c3eb349c3f291",
+      "bytes": 7100928,
+      "guestSha256": "aaba5480dab66f407e2a61e35082e7e1818cbf40c3682d0a4f712c589bb96615",
+      "offset": 5663925,
+      "uncompressedBytes": 103855,
+      "zlibBytes": 44882
+    }
+  },
+  "localWindowsHost": {
+    "release": {
+      "passed": 5,
+      "fuelMs": 16.5654,
+      "growthMs": 13.8693,
+      "boundsMs": 8.6545,
+      "importMs": 5.0756
+    },
+    "debug": {
+      "passed": 5,
+      "fuelMs": 48.1544,
+      "growthMs": 12.8817,
+      "boundsMs": 21.5999,
+      "importMs": 10.2163
+    }
+  },
+  "fixtures": {
+    "iocLines": 323,
+    "expectedIocChanges": 2,
+    "observedIocChanges": 2,
+    "formats": [
+      ".cproject",
+      ".scfg",
+      ".project",
+      ".uvprojx"
+    ],
+    "encodings": [
+      "GBK",
+      "Shift-JIS",
+      "UTF-8-BOM",
+      "UTF-8"
+    ],
+    "falsePositivesOnReorder": 0,
+    "expectedAdditionsPerXmlFormat": 2,
+    "observedAdditionsPerXmlFormat": 2,
+    "originalFileBytesVerified": true,
+    "memoryGrowthRejected": true,
+    "outOfBoundsLoadTrapped": true,
+    "undeclaredImportRejected": true,
     "ordinaryDiffAfterEachFault": true,
-    "configuration": {
-      "iocLines": 323,
-      "expectedSemanticChanges": 2,
-      "observedSemanticChanges": 2,
-      "xmlFormats": [
-        ".cproject",
-        ".scfg",
-        ".project",
-        ".uvprojx"
-      ],
-      "xmlEncodings": [
-        "GBK",
-        "Shift-JIS",
-        "UTF-8-BOM",
-        "UTF-8"
-      ],
-      "falsePositivesOnReorder": 0,
-      "expectedAdditionsPerFormat": 2,
-      "observedAdditionsPerFormat": 2,
-      "originalFileBytesVerified": true
-    }
+    "changingRepositoryWasmRevokesTrust": true
   }
 }

@@ -1,0 +1,127 @@
+{
+  "source": "13f0886c48943e0d5c686ee6a19c92e0d8845209",
+  "platform": "windows-2022",
+  "workflowRun": 47093496082,
+  "job": 144208280970,
+  "artifact": 15713332364,
+  "artifactSha256": "4576cc014c224a8c6e719cee1077466eebac5b4015a173f8cd8c80e43af86e0e",
+  "ciUrl": "https://github.com/Wanchenrui/loomgit/actions/runs/47093496082/job/144208280970",
+  "daemon": {
+    "bytes": 7100928,
+    "sha256": "53754a3bb222df1f6e57f5161df5fed771258d0b1ae71c20ad2c3eb349c3f291"
+  },
+  "rust": {
+    "workspacePassed": 50,
+    "ignoredHistoryProbeExecutedSeparately": 1,
+    "totalPassed": 51,
+    "failed": 0
+  },
+  "node": {
+    "originalElectronAndPlanPassed": 18,
+    "nativeReleaseDaemonBatchesPassed": [
+      10,
+      10,
+      14,
+      2
+    ],
+    "totalPassed": 54,
+    "failed": 0,
+    "skipped": 0
+  },
+  "pluginSize": {
+    "source": "13f0886c48943e0d5c686ee6a19c92e0d8845209",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "target": "x86_64-pc-windows-gnu",
+    "flags": "-C link-self-contained=yes -C linker-flavor=ld.lld -C linker=C:\\Users\\runneradmin\\.rustup\\toolchains\\stable-x86_64-pc-windows-gnu\\lib\\rustlib\\x86_64-pc-windows-gnu\\bin\\rust-lld.exe",
+    "full": {
+      "bytes": 7100928,
+      "sha256": "53754a3bb222df1f6e57f5161df5fed771258d0b1ae71c20ad2c3eb349c3f291"
+    },
+    "withoutPluginHost": {
+      "bytes": 6670336,
+      "sha256": "736487701aaa9982d1af78d7a66175baa88fb910d330555164dfa17f1f662d29"
+    },
+    "incrementBytes": 430592
+  },
+  "forge": {
+    "providers": {
+      "gitlab": {
+        "requests": 52,
+        "unknownCaRejected": true,
+        "sslCAInfoAccepted": true,
+        "changedCaWithheldToken": true,
+        "changedProxyWithheldToken": true,
+        "tlsDowngradeWithheldToken": true,
+        "authorizedProxyTunnels": 9,
+        "authenticatedGitRequests": 3,
+        "staleMergeRejected": true,
+        "merged": true,
+        "project": "group/sub/repo"
+      },
+      "github": {
+        "requests": 56,
+        "unknownCaRejected": true,
+        "sslCAInfoAccepted": true,
+        "changedCaWithheldToken": true,
+        "changedProxyWithheldToken": true,
+        "tlsDowngradeWithheldToken": true,
+        "authorizedProxyTunnels": 9,
+        "authenticatedGitRequests": 3,
+        "staleMergeRejected": true,
+        "merged": true,
+        "project": "group/repo"
+      }
+    },
+    "daemonSha256": "53754a3bb222df1f6e57f5161df5fed771258d0b1ae71c20ad2c3eb349c3f291",
+    "suggestion": {
+      "encoding": "GBK",
+      "eol": "CRLF",
+      "finalNewline": false,
+      "sha256": "4bce5c2ddb96758ccba0b6f4fa430151544f14b20ccfbe1deedd66e103020954"
+    },
+    "rpcCalls": 76,
+    "leakedTokens": 0
+  },
+  "history": {
+    "commits": 100055,
+    "remoteBranches": 55,
+    "pages": 401,
+    "openSnapshotMs": 168.37570000000005,
+    "first250Ms": 15.413000000000011,
+    "snapshotFirst250Ms": 12.342999999999847,
+    "focusedFirst250Ms": 8.61069999999927,
+    "snapshotFocusedFirst250Ms": 7.649300000000039,
+    "openToFirst250Ms": 183.78870000000006,
+    "allPagesAndSearchMs": 9783.2176,
+    "hiddenRemoteBranches": 53,
+    "capturedAt": "2026-12-03T11:27:48.627Z",
+    "platform": "win32",
+    "arch": "x64",
+    "externalWatcher": true,
+    "sha256": "53754a3bb222df1f6e57f5161df5fed771258d0b1ae71c20ad2c3eb349c3f291"
+  },
+  "diff": {
+    "samples": 200,
+    "underLimit": 200,
+    "medianMs": 1.1035,
+    "p95Ms": 1.344,
+    "maxMs": 1.748
+  },
+  "rawDiffReport": "0.8.0-ci-windows-diff.json",
+  "offline": {
+    "native": {
+      "tracedChildStarts": 5574,
+      "daemonStarts": 36,
+      "controlLoopbackEvents": 1,
+      "externalEvents": 0,
+      "exitCode": 0
+    },
+    "history": {
+      "tracedChildStarts": 58,
+      "daemonStarts": 2,
+      "controlLoopbackEvents": 1,
+      "externalEvents": 0,
+      "exitCode": 0
+    }
+  }
+}

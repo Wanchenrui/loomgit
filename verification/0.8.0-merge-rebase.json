@@ -1,0 +1,14 @@
+{
+  "version": "0.8.0",
+  "product": "13f0886c48943e0d5c686ee6a19c92e0d8845209",
+  "desktopSha256": "fc5db95d72deffd6fce7f6144a0dd9a8a46af74fb77567a5e90712e5c6f6daf7",
+  "vsixSha256": "8242ca012a8b386e25a33e977d3dac3623802635521eb5d6de28e913c7414b05",
+  "merge": {
+    "panes": 4,
+    "source": "app.ts",
+    "result": "matched HEAD bytes",
+    "trash": "matched original conflict blob",
+    "sequencer": "continued"
+  },
+  "rebase": "PASS rendered host, drag reorder, reword, squash, --update-refs, four-branch UI rollback"
+}

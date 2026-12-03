@@ -1,0 +1,14 @@
+{
+  "version": "0.8.0",
+  "source": "13f0886c48943e0d5c686ee6a19c92e0d8845209",
+  "installedExecutable": "C:\\Users\\MWSX0003\\AppData\\Local\\LoomGit\\loomgit-desktop.exe",
+  "desktopSha256": "fc5db95d72deffd6fce7f6144a0dd9a8a46af74fb77567a5e90712e5c6f6daf7",
+  "desktopBytes": 13027328,
+  "installerSha256": "3f954dad278212c81306ec0da13c6aaaba974a6aa96433e2e94581f658e46f4e",
+  "installerBytes": 4779925,
+  "installerExitCode": 0,
+  "compiledDesktopSha256": "b3fc26104db901a88575a91ff99ced474863732cc09957398793059f7b427910",
+  "installedBytesMatchBuildWithTauriNsisMarker": true,
+  "differingBytes": 3,
+  "embeddedGuestSha256": "aaba5480dab66f407e2a61e35082e7e1818cbf40c3682d0a4f712c589bb96615"
+}

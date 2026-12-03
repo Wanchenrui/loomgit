@@ -13,7 +13,7 @@ LoomGit 是本地 Git 工作台，提供 Windows 桌面程序、VS Code 扩展�
 | Eclipse / e² studio / NovoStudio | `loomgit-eclipse-p2-0.8.0.zip` | 在“安装新软件 → 添加 → 归档”中选择 ZIP，安装后重启，在项目内按 Alt+G。 |
 | 自定义宿主（Windows x64） | `loomgit-daemon.exe` | 通过 `--stdio` 启动 JSON-RPC 服务。 |
 
-[前一版本 v0.6.1](https://github.com/Wanchenrui/loomgit/releases/tag/v0.6.1) | [v0.8.0 测试环境、复现命令和 SHA-256](docs/M4-施工与验收.md)
+[下载 v0.8.0](https://github.com/Wanchenrui/loomgit/releases/tag/v0.8.0) | [v0.8.0 测试环境、复现命令和 SHA-256](docs/M4-施工与验收.md)
 
 ## 协同与工程文件评审
 

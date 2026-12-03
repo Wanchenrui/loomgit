@@ -1,0 +1,26 @@
+{
+  "test": "Same D-drive working directory and explicit state for both archived release daemons",
+  "startedAt": "2026-12-03T19:35:50.0726684+08:00",
+  "fixtureRoot": "D:\\tool\\LoomGit-M4-QA\\diff-project-20261203-193549\\repositories",
+  "stateDir": "D:\\tool\\LoomGit-M4-QA\\diff-project-20261203-193549\\state",
+  "git": "D:\\123\\Git\\cmd\\git.exe",
+  "gitVersion": "git version 2.41.0.windows.3",
+  "node": "v24.15.0",
+  "variants": [
+    {
+      "version": "0.6.1",
+      "daemon": "D:\\tool\\Kimi_Agent_Git可视化替代方案\\dist\\LoomGit-0.6.1-windows-x64\\loomgit-daemon.exe",
+      "sha256": "59c164979dcb47884e69374bd96b04018bf74ccb36255bff8272f067d20a7f50",
+      "exitCode": 1,
+      "finishedAt": "2026-12-03T19:36:01.2624255+08:00"
+    },
+    {
+      "version": "0.8.0",
+      "daemon": "D:\\tool\\Kimi_Agent_Git可视化替代方案\\dist\\LoomGit-0.8.0-windows-x64\\loomgit-daemon.exe",
+      "sha256": "f7d56340254f8b1398de8ce418da29b23de9af44022b92814ecc51aaaa86b006",
+      "exitCode": 1,
+      "finishedAt": "2026-12-03T19:36:14.6681589+08:00"
+    }
+  ],
+  "completedAt": "2026-12-03T19:36:14.6721252+08:00"
+}

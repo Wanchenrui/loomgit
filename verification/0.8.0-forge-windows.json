@@ -1,29 +1,39 @@
 {
   "providers": {
     "gitlab": {
-      "requests": 45,
+      "requests": 52,
       "unknownCaRejected": true,
       "sslCAInfoAccepted": true,
+      "changedCaWithheldToken": true,
+      "changedProxyWithheldToken": true,
+      "tlsDowngradeWithheldToken": true,
+      "authorizedProxyTunnels": 9,
+      "authenticatedGitRequests": 3,
       "staleMergeRejected": true,
       "merged": true,
       "project": "group/sub/repo"
     },
     "github": {
-      "requests": 49,
+      "requests": 56,
       "unknownCaRejected": true,
       "sslCAInfoAccepted": true,
+      "changedCaWithheldToken": true,
+      "changedProxyWithheldToken": true,
+      "tlsDowngradeWithheldToken": true,
+      "authorizedProxyTunnels": 9,
+      "authenticatedGitRequests": 3,
       "staleMergeRejected": true,
       "merged": true,
       "project": "group/repo"
     }
   },
-  "daemonSha256": "387dfe3c2ed26a5c29945a1a439484b99e3445859c67636a0299cce311c02fa6",
+  "daemonSha256": "f7d56340254f8b1398de8ce418da29b23de9af44022b92814ecc51aaaa86b006",
   "suggestion": {
     "encoding": "GBK",
     "eol": "CRLF",
     "finalNewline": false,
     "sha256": "4bce5c2ddb96758ccba0b6f4fa430151544f14b20ccfbe1deedd66e103020954"
   },
-  "rpcCalls": 52,
+  "rpcCalls": 76,
   "leakedTokens": 0
 }

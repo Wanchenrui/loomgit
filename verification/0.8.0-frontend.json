@@ -1,27 +1,58 @@
 {
   "version": "0.8.0",
-  "revision": "7de3861",
-  "surface": "Production host-web build in Microsoft Edge",
-  "command": "node tests/forge-web.cjs <build directory>",
+  "sourceRevision": "13f0886c48943e0d5c686ee6a19c92e0d8845209",
+  "vsixSha256": "8242ca012a8b386e25a33e977d3dac3623802635521eb5d6de28e913c7414b05",
+  "surface": "Microsoft Edge 138.0.3351.55 with host-web extracted from the release VSIX",
+  "test": "tests/forge-web.cjs",
+  "testBlob": "6a9da1b9ebc2e69065f81ad79f0fa44c63d606fa",
+  "command": "LOOMGIT_TEST_VIEWPORT_WIDTH=<width> node tests/forge-web.cjs <extracted VSIX extension/web>",
   "rpcPeer": "Deterministic in-process fixture, separate from provider TLS and host installation tests",
   "typescript": "passed",
   "vite": "passed",
-  "checks": {
-    "semanticSwitch": true,
-    "explicitTrust": true,
-    "reviewNavigation": true,
-    "suggestion": true,
-    "pipelineJobs": true,
-    "worktreeCheckout": true,
-    "protectedPlan": true,
-    "ordinaryViewForgeCalls": 0,
-    "pageErrors": []
+  "semanticRoundTrip": {
+    "firstView": "semantic RCC clock-tree table",
+    "rawView": "raw patch includes RCC.PLL=84",
+    "restoredSemanticValue": "84"
   },
-  "followup": {
-    "forgeStudioBlob": "3c9b4050c70f5b94ff4aa833440ca9c7939599c6",
-    "testBlob": "333089f68317a5841c0cc5651aba2056943777a3",
-    "pipelineFallbackBadge": true,
-    "productionBuild": "passed",
-    "browser": "passed"
-  }
+  "narrowLayout": {
+    "width": 450,
+    "sectionCount": 6,
+    "sectionButtonsShareRow": true
+  },
+  "runs": [
+    {
+      "rpcPeer": "fixture",
+      "viewport": {
+        "width": 1130,
+        "height": 850
+      },
+      "rawPatch": true,
+      "semanticSwitch": true,
+      "explicitTrust": true,
+      "reviewNavigation": true,
+      "suggestion": true,
+      "pipelineJobs": true,
+      "worktreeCheckout": true,
+      "protectedPlan": true,
+      "ordinaryViewForgeCalls": 0,
+      "pageErrors": []
+    },
+    {
+      "rpcPeer": "fixture",
+      "viewport": {
+        "width": 450,
+        "height": 850
+      },
+      "rawPatch": true,
+      "semanticSwitch": true,
+      "explicitTrust": true,
+      "reviewNavigation": true,
+      "suggestion": true,
+      "pipelineJobs": true,
+      "worktreeCheckout": true,
+      "protectedPlan": true,
+      "ordinaryViewForgeCalls": 0,
+      "pageErrors": []
+    }
+  ]
 }
