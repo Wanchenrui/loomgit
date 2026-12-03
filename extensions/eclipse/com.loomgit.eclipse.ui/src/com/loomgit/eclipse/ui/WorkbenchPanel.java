@@ -28,6 +28,19 @@ final class WorkbenchPanel {
                 if (repo == null) { choose.setText("Choose a directory inside a Git repository…"); return; }
                 choose.dispose(); show(pane, repo, escape); pane.layout();
             });
+        } else if (window.getActivePage().getInput() instanceof WorktreeInput) {
+            Shell shell = pane.getShell();
+            // Let the linked workbench show its native window before Edge/WebKit creates its surface.
+            Runnable openBrowser = () -> pane.getDisplay().asyncExec(() -> {
+                if (!pane.isDisposed()) { show(pane, path, escape); pane.layout(); }
+            });
+            if (shell.isVisible()) openBrowser.run();
+            else shell.addListener(SWT.Show, new Listener() {
+                @Override public void handleEvent(Event event) {
+                    shell.removeListener(SWT.Show, this);
+                    openBrowser.run();
+                }
+            });
         } else show(pane, path, escape);
         return pane;
     }

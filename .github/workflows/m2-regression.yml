@@ -34,6 +34,19 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq musl-tools strace
           rustup target add x86_64-unknown-linux-musl
+      - name: Restore Linux release compiler cache
+        id: linux-cache
+        if: runner.os == 'Linux'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            target/release
+            target/x86_64-unknown-linux-musl/release
+          key: linux-musl-v1-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}-${{ github.sha }}
+          restore-keys: |
+            linux-musl-v1-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}-
       - name: Build the Linux release daemon
         if: runner.os == 'Linux'
         env:
@@ -47,14 +60,26 @@ jobs:
           cargo build --release --locked -p loomgit-daemon --target x86_64-unknown-linux-musl
           daemon="$PWD/target/x86_64-unknown-linux-musl/release/loomgit-daemon"
           "$daemon" --version
-          test "$(stat -c %s "$daemon")" -lt 8000000
-          echo "LOOMGIT_DAEMON=$daemon" >> "$GITHUB_ENV"
+          stat --format='Full musl ELF: %s bytes' "$daemon"
+          size -A "$daemon"
+          python3 tests/measure-plugin-size.py "$daemon" "$RUNNER_TEMP/loomgit-daemon" plugin-size.json
+          echo "LOOMGIT_DAEMON=$RUNNER_TEMP/loomgit-daemon" >> "$GITHUB_ENV"
+      - name: Save Linux release compiler cache
+        if: runner.os == 'Linux' && steps.linux-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            target/release
+            target/x86_64-unknown-linux-musl/release
+          key: ${{ steps.linux-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Linux'
         with:
           name: loomgit-linux-x64
           retention-days: 1
-          path: target/x86_64-unknown-linux-musl/release/loomgit-daemon
+          path: ${{ runner.temp }}/loomgit-daemon
       - name: Select the Windows GNU linker
         if: runner.os == 'Windows'
         shell: pwsh
@@ -117,6 +142,10 @@ jobs:
           retention-days: 1
           path: |
             history.json
+            plugin-size.json
             diff-*.json
             forge.json
             offline-*.json
+      - name: Enforce Linux daemon size
+        if: runner.os == 'Linux'
+        run: test "$(stat -c %s "$LOOMGIT_DAEMON")" -lt 8000000

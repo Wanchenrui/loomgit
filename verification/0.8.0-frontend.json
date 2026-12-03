@@ -1,0 +1,20 @@
+{
+  "version": "0.8.0",
+  "revision": "7de3861",
+  "surface": "Production host-web build in Microsoft Edge",
+  "command": "node tests/forge-web.cjs <build directory>",
+  "rpcPeer": "Deterministic in-process fixture, separate from provider TLS and host installation tests",
+  "typescript": "passed",
+  "vite": "passed",
+  "checks": {
+    "semanticSwitch": true,
+    "explicitTrust": true,
+    "reviewNavigation": true,
+    "suggestion": true,
+    "pipelineJobs": true,
+    "worktreeCheckout": true,
+    "protectedPlan": true,
+    "ordinaryViewForgeCalls": 0,
+    "pageErrors": []
+  }
+}

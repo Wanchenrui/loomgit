@@ -3,13 +3,13 @@ use local::{checks, clean_log, suggestion};
 use std::collections::{BTreeMap, BTreeSet};
 
 const THREAD_FIELDS: &str =
-    "id databaseId body path line startLine diffSide author{login} commit{oid}";
+    "id databaseId body author{login} commit{oid}";
 fn threads(c: &Client, id: u64) -> Result<Vec<Value>> {
     let (owner, name) = c
         .project
         .split_once('/')
         .ok_or("Expected owner/repository")?;
-    let query="query($owner:String!,$name:String!,$id:Int!,$cursor:String){ repository(owner:$owner,name:$name){ pullRequest(number:$id){ reviewThreads(first:100,after:$cursor){pageInfo{hasNextPage endCursor} nodes{id isResolved comments(first:100){pageInfo{hasNextPage endCursor} nodes{FIELDS}}}}}}}".replace("FIELDS",THREAD_FIELDS);
+    let query="query($owner:String!,$name:String!,$id:Int!,$cursor:String){ repository(owner:$owner,name:$name){ pullRequest(number:$id){ reviewThreads(first:100,after:$cursor){pageInfo{hasNextPage endCursor} nodes{id isResolved isOutdated path line startLine diffSide comments(first:100){pageInfo{hasNextPage endCursor} nodes{FIELDS}}}}}}}".replace("FIELDS",THREAD_FIELDS);
     let mut cursor = Value::Null;
     let mut all = vec![];
     loop {
@@ -24,7 +24,7 @@ fn threads(c: &Client, id: u64) -> Result<Vec<Value>> {
             loop {
                 for n in list(&more["nodes"]) {
                     let body = n["body"].as_str().unwrap_or("");
-                    notes.push(json!({"id":n["databaseId"],"nodeId":n["id"],"author":n["author"]["login"],"body":body,"path":n["path"],"line":n["line"],"startLine":n["startLine"],"sha":n["commit"]["oid"],"suggestion":if n["diffSide"]=="RIGHT" {suggestion(body)}else{None}}));
+                    notes.push(json!({"id":n["databaseId"],"nodeId":n["id"],"author":n["author"]["login"],"body":body,"path":t["path"],"line":t["line"],"startLine":t["startLine"],"sha":n["commit"]["oid"],"suggestion":if t["diffSide"]=="RIGHT" && t["isOutdated"]==false {suggestion(body)}else{None}}));
                 }
                 if more["pageInfo"]["hasNextPage"] != true {
                     break;

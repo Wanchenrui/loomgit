@@ -19,7 +19,12 @@ pub trait ForgeProvider {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> Result<String> {
+    git_env(cwd,args,None)
+}
+
+fn git_env(cwd:&Path,args:&[&str], header:Option<&str>)->Result<String>{
     let mut cmd = Command::new("git");
+    if let Some(value)=header {cmd.env("LOOMGIT_FORGE_HTTP",value);}
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -33,7 +38,7 @@ fn git(cwd: &Path, args: &[&str]) -> Result<String> {
         .output()
         .map_err(|e| e.to_string())?;
     if !out.status.success() {
-        return Err(redact(String::from_utf8_lossy(&out.stderr).trim(), ""));
+        return Err(redact(String::from_utf8_lossy(&out.stderr).trim(), header.unwrap_or("")));
     }
     Ok(String::from_utf8_lossy(&out.stdout)
         .trim_end_matches(['\r', '\n'])

@@ -2,18 +2,24 @@
 
 LoomGit 是本地 Git 工作台，提供 Windows 桌面程序、VS Code 扩展，以及适用于 Eclipse 和嵌入式 RCP 的离线插件。三个入口共用 Rust 服务和差异界面，仓库继续由标准 Git 管理。
 
-## 安装 v0.6.1
+## 安装 v0.8.0
 
-本地构建的发行件位于 `dist/LoomGit-0.6.1-windows-x64/`。Linux x86_64 独立 daemon 位于 `dist/LoomGit-0.6.1-linux-x64/`。两个目录均附 SHA256SUMS.txt。
+本地构建的发行件位于 `dist/LoomGit-0.8.0-windows-x64/`。Linux x86_64 独立 daemon 位于 `dist/LoomGit-0.8.0-linux-x64/`。两个目录均附 SHA256SUMS.txt。
 
 | 环境 | 发行文件 | 安装与打开 |
 | --- | --- | --- |
-| Windows x64 | `LoomGit_0.6.1_x64-setup.exe` | 运行安装包。启动后选择仓库，或运行 `loomgit-desktop.exe <仓库路径>`。 |
-| VS Code（Windows x64） | `loomgit-vscode-0.6.1.vsix` | 选择“从 VSIX 安装”，在 Git 项目中按 Alt+G。 |
-| Eclipse / e² studio / NovoStudio | `loomgit-eclipse-p2-0.6.1.zip` | 在“安装新软件 → 添加 → 归档”中选择 ZIP，安装后重启，在项目内按 Alt+G。 |
+| Windows x64 | `LoomGit_0.8.0_x64-setup.exe` | 运行安装包。启动后选择仓库，或运行 `loomgit-desktop.exe <仓库路径>`。 |
+| VS Code（Windows x64） | `loomgit-vscode-0.8.0.vsix` | 选择“从 VSIX 安装”，在 Git 项目中按 Alt+G。 |
+| Eclipse / e² studio / NovoStudio | `loomgit-eclipse-p2-0.8.0.zip` | 在“安装新软件 → 添加 → 归档”中选择 ZIP，安装后重启，在项目内按 Alt+G。 |
 | 自定义宿主（Windows x64） | `loomgit-daemon.exe` | 通过 `--stdio` 启动 JSON-RPC 服务。 |
 
-[前一版本 v0.5.0](https://github.com/Wanchenrui/loomgit/releases/tag/v0.5.0) | [v0.6.1 测试环境、复现命令和 SHA-256](docs/M3-施工与验收.md)
+[前一版本 v0.6.1](https://github.com/Wanchenrui/loomgit/releases/tag/v0.6.1) | [v0.8.0 测试环境、复现命令和 SHA-256](docs/M4-施工与验收.md)
+
+## 协同与工程文件评审
+
+在工作台按 `6` 可以连接 GitHub、GitHub Enterprise Server 或 GitLab，起草和审阅 PR/MR，查看审批、讨论与流水线，并将审阅分支检出到单独的工作树。企业证书使用 Git 的 `http.sslCAInfo` 配置。Forge 使用系统 curl 发出同步 HTTPS 请求。Windows 令牌由当前用户的 DPAPI 加密。Linux 使用 Secret Service 或部署环境提供的加密密钥。
+
+打开 STM32、Renesas、Eclipse CDT 和 Keil 工程配置的差异时，切换到“语义视图”可以按参数或 XML 节点查看实际变化。回到“原始文本”可以继续按行暂存。内置对比器使用 wasmi 执行。仓库提供的 Wasm 插件需要在插件管理面板中授予信任。
 
 ## 合并、历史与工作树
 

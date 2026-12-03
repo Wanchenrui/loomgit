@@ -43,6 +43,7 @@ class Forge:
         self.discussions = []
         self.remaining, self.played, self.merged = 1, False, False
         self.approved = False
+        self.race_on_merge = False
         outer = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -61,6 +62,8 @@ class Forge:
                     status, result = 500, {"message": str(exc)}
                 raw = result.encode() if isinstance(result, str) else json.dumps(result).encode()
                 self.send_response(status)
+                if status == 302:
+                    self.send_header("Location", result)
                 self.send_header("Content-Length", str(len(raw)))
                 self.send_header("Content-Type", "application/json")
                 self.end_headers()
@@ -88,6 +91,9 @@ class Forge:
         if path == "/login/oauth/access_token":
             assert not auth and body["device_code"] == "device-secret"
             return 200, dict(access_token=self.token)
+        if path == "/logs/signed":
+            assert not auth and query == {"sig": ["test-log"]}
+            return 200, "\x1b[31mfailed\x1b[0m " + self.token
         if auth != "Bearer " + self.token:
             return 401, {"message": "Authentication required"}
         if query.get("state") == ["invalid"]:
@@ -96,8 +102,8 @@ class Forge:
             if path == "/api/graphql":
                 assert "reviewThreads" in body["query"]
                 notes = [dict(databaseId=5, author={"login": "owner"}, body="```suggestion\nint target = 2;\n```",
-                              path="src.c", line=2, startLine=2, diffSide="RIGHT", commit={"oid": self.sha})]
-                thread = dict(id="thread1", isResolved=True, comments={"nodes": notes, "pageInfo": {}})
+                              commit={"oid": self.sha})]
+                thread = dict(id="thread1", isResolved=True, isOutdated=False, path="src.c", line=2, startLine=2, diffSide="RIGHT", comments={"nodes": notes, "pageInfo": {}})
                 return 200, {"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [thread], "pageInfo": {}}}}}}
             assert path.startswith("/api/v3/repos/group/repo/")
             part = path.removeprefix("/api/v3/repos/group/repo")
@@ -139,11 +145,13 @@ class Forge:
             if part == "/actions/runs/7/jobs":
                 return 200, {"jobs": [{"id": 8, "name": "test", "conclusion": "failure"}]}
             if part == "/actions/jobs/8/logs":
-                return 200, "\x1b[31mfailed\x1b[0m " + self.token
+                return 302, self.origin + "/logs/signed?sig=test-log"
             if part == "/actions/jobs/8/rerun":
                 return 201, {}
             if part == "/pulls/1/merge":
                 assert body == {"sha": self.sha, "merge_method": "squash"} and self.approved
+                if self.race_on_merge:
+                    return 409, {"message": "Head SHA changed during merge"}
                 self.merged = True
                 return 200, {"merged": True}
         else:
@@ -194,6 +202,8 @@ class Forge:
                 return 201, {"status": "pending"}
             if part.endswith("/merge"):
                 assert body["sha"] == self.sha and body["auto_merge"] and self.approved and self.played
+                if self.race_on_merge:
+                    return 409, {"message": "Head SHA changed during merge"}
                 self.merged = True
                 return 200, {"state":"merged"}
         raise AssertionError("Unexpected endpoint: " + method + " " + path)
@@ -251,24 +261,24 @@ def main():
         child=subprocess.Popen([str(executable)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)
         events=[]
         count=0
-        def rpc(method,err=False,**params):
+        def rpc(op,err=False,**params):
             nonlocal count
             count+=1
-            frame={"jsonrpc":"2.0","id":count,"method":method,"params":{"repoPath":str(repo),**params}}
+            frame={"jsonrpc":"2.0","id":count,"method":op,"params":{"repoPath":str(repo),**params}}
             child.stdin.write(json.dumps(frame).encode()+b"\n")
             child.stdin.flush()
             while True:
                 raw=child.stdout.readline()
                 if not raw:
-                    raise RuntimeError("Daemon closed during "+method)
+                    raise RuntimeError("Daemon closed during "+op)
                 events.append(raw)
                 reply=json.loads(raw)
                 if reply.get("id")==count:
                     if err:
-                        assert "error" in reply,(method,reply)
+                        assert "error" in reply,(op,reply)
                         return reply["error"]["message"]
                     if "error" in reply:
-                        raise AssertionError((method,reply["error"]))
+                        raise AssertionError((op,reply["error"]))
                     return reply["result"]
         def forge(name,**params):
             return rpc("forge."+name,**params)
@@ -336,6 +346,10 @@ def main():
                     forge("retryJob",job=8)
                     forge("mergeRequest",id=1,sha="0"*40,method="squash",auto=True,err=True)
                     assert not server.merged
+                    server.race_on_merge=True
+                    assert "409" in forge("mergeRequest",id=1,sha=sha,method="squash",auto=True,err=True)
+                    assert not server.merged
+                    server.race_on_merge=False
                     forge("mergeRequest",id=1,sha=sha,method="squash",auto=True)
                     assert server.merged
                     raw=b"".join(f.read_bytes() for f in state.rglob("*") if f.is_file())
@@ -345,6 +359,7 @@ def main():
                     forge("authLogout")
                     assert not forge("status")["authenticated"]
                     assert not server.errors,server.errors
+                    print(f"{kind}: verified {len(server.records)} HTTPS requests", flush=True)
                     result["providers"][kind]={"requests":len(server.records),"unknownCaRejected":True,
                                              "sslCAInfoAccepted":True,"staleMergeRejected":True,"merged":True,"project":project}
                 finally:

@@ -38,6 +38,9 @@ def verify(folder):
              "loomgit-vscode-0.8.0.vsix", "loomgit-eclipse-p2-0.8.0.zip")
     files = {name: (folder / name).read_bytes() for name in names}
     win, desktop, vsix, site = files.values()
+    root = Path(__file__).resolve().parents[1]
+    wasm = (root / "packages/plugin-embedded-diff/embedded-diff.wasm").read_bytes()
+    assert wasm.startswith(b"\0asm") and wasm in win
     assert win[:2] == desktop[:2] == b"MZ"
     assert b"loomgit-daemon 0.8.0" in win and len(win) < 8_000_000
     with zipfile.ZipFile(io.BytesIO(vsix)) as extension:
@@ -60,11 +63,11 @@ def verify(folder):
                     linux = bundle.read("bin/linux-x86_64/loomgit-daemon")
                     assert linux[:6] == b"\x7fELF\x02\x01" and struct.unpack_from("<H", linux, 18)[0] == 62
                     assert b"loomgit-daemon 0.8.0" in linux and len(linux) < 8_000_000
+                    assert wasm in linux
     linux_dir = folder.parent / "LoomGit-0.8.0-linux-x64"
     assert (linux_dir / "loomgit-daemon").read_bytes() == linux
     verify_sums(folder, files)
     verify_sums(linux_dir, {"loomgit-daemon": linux})
-    root = Path(__file__).resolve().parents[1]
     packages = {p["name"] for p in tomllib.loads((root / "Cargo.lock").read_text("utf-8"))["package"]}
     for manifest in ("package.json", "apps/desktop-tauri/package.json", "packages/ui-kit/package.json",
                      "extensions/web/package.json", "extensions/vscode/package.json"):
@@ -72,7 +75,7 @@ def verify(folder):
     ai = sorted(p for p in packages if re.search(
         r"(^|[-/@_])(openai|anthropic|ollama|langchain|llama|candle|transformers|hf-hub|onnxruntime)([-/@_]|$)", p, re.I))
     assert not ai, ai
-    return {"version": "0.8.0", "aiDependencies": ai, "dependencyNamesChecked": len(packages), "assets": {name: {"bytes": len(data), "sha256": digest(data)}
+    return {"version": "0.8.0", "embeddedPluginSha256": digest(wasm), "aiDependencies": ai, "dependencyNamesChecked": len(packages), "assets": {name: {"bytes": len(data), "sha256": digest(data)}
             for name, data in files.items()}, "p2LinuxDaemon": {"bytes": len(linux), "sha256": digest(linux)},
             "p2ClassMajor": 55, "classCounts": classes}
 

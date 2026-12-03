@@ -15,7 +15,7 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as directory:
         trace = Path(directory) / "network"
-        result = subprocess.run(["strace", "-f", "-qq", "-s", "0",
+        result = subprocess.run(["strace", "-f", "--seccomp-bpf", "-qq", "-s", "0",
                                  "-e", "trace=connect,sendto,sendmsg,sendmmsg",
                                  "-o", str(trace), "--", *args.command])
         external, loopback = [], 0
