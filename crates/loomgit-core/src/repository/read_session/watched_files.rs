@@ -102,16 +102,13 @@ impl Entry {
     }
 }
 
-enum Input {
-    Name(Entry),
-    Bytes,
-}
-
 struct Files {
     paths: Vec<PathBuf>,
     probe_from: usize,
     changes: Vec<DirectoryChange>,
-    inputs: Vec<Input>,
+    data: Vec<PathBuf>,
+    slots: Vec<usize>,
+    probes: Vec<(usize, Entry)>,
 }
 
 impl Files {
@@ -159,19 +156,24 @@ impl Files {
                 changes.push(DirectoryChange(handle as isize));
             }
         }
-        let mut inputs = Vec::with_capacity(paths.len());
+        let mut data = Vec::new();
+        let mut slots = Vec::new();
+        let mut probes = Vec::new();
         for (i, path) in paths.iter().enumerate() {
-            inputs.push(if i < probe_from && path.try_exists().ok()? {
-                Input::Bytes
+            if i < probe_from && path.try_exists().ok()? {
+                slots.push(i);
+                data.push(path.clone());
             } else {
-                Input::Name(Entry::open(path)?)
-            });
+                probes.push((i, Entry::open(path)?));
+            }
         }
         Some(Self {
             paths,
             probe_from,
             changes,
-            inputs,
+            data,
+            slots,
+            probes,
         })
     }
 
@@ -185,26 +187,22 @@ impl Files {
         if self.probe_from != probe_from || self.paths != paths || !self.unchanged() {
             return None;
         }
-        let mut contents = vec![None; paths.len()];
-        let mut slots = Vec::new();
-        let mut data = Vec::new();
-        for (i, input) in self.inputs.iter_mut().enumerate() {
-            if let Input::Name(entry) = input {
-                if !entry.exists()? {
-                    continue;
+        // Read the current index and configuration in parallel with live name probes.
+        // Releasing every data handle here lets Git immediately rename its lockfiles.
+        let (bytes, mut contents) = super::read_with_probes(&self.data, self.data.len(), || {
+            let mut contents = vec![None; paths.len()];
+            for (i, entry) in &mut self.probes {
+                if entry.exists()? {
+                    if *i < probe_from {
+                        return None;
+                    } // A previously absent configuration now exists.
+                    contents[*i] = Some(Vec::new());
                 }
             }
-            if i >= probe_from {
-                contents[i] = Some(Vec::new());
-            } else {
-                slots.push(i);
-                data.push(paths[i].clone());
-            }
-        }
-        // Git must be able to rename its lockfiles immediately after this request.
-        // Fresh short-lived handles always read the named file, including equal-mtime rewrites.
-        for (slot, bytes) in slots.into_iter().zip(super::read_wave(&data, data.len())?) {
-            contents[slot] = bytes;
+            Some(contents)
+        })?;
+        for (slot, bytes) in self.slots.iter().zip(bytes) {
+            contents[*slot] = bytes;
         }
         self.unchanged().then_some(contents)
     }

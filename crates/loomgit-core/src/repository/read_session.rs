@@ -259,6 +259,15 @@ use self::read_files as read_wave;
 
 #[cfg(windows)]
 fn read_wave(paths: &[PathBuf], probe_from: usize) -> Option<Contents> {
+    read_with_probes(paths, probe_from, || Some(())).map(|(contents, ())| contents)
+}
+
+#[cfg(windows)]
+fn read_with_probes<T>(
+    paths: &[PathBuf],
+    probe_from: usize,
+    probe: impl FnOnce() -> Option<T>,
+) -> Option<(Contents, T)> {
     use std::sync::{mpsc, LazyLock};
     type Job = (Vec<PathBuf>, usize, mpsc::Sender<Option<Contents>>);
     static WORKERS: LazyLock<Vec<mpsc::Sender<Job>>> = LazyLock::new(|| {
@@ -277,13 +286,13 @@ fn read_wave(paths: &[PathBuf], probe_from: usize) -> Option<Contents> {
             })
             .collect()
     });
-    if paths.len() < 3 || WORKERS.is_empty() {
-        return read_files(paths, probe_from);
+    if paths.is_empty() || WORKERS.is_empty() {
+        return Some((read_files(paths, probe_from)?, probe()?));
     }
-    let lanes = (WORKERS.len() + 1).min(paths.len());
+    let lanes = WORKERS.len().min(paths.len());
     let boundary = |i: usize| paths.len() * i / lanes;
     let mut replies = Vec::new();
-    for (i, worker) in WORKERS.iter().take(lanes - 1).enumerate() {
+    for (i, worker) in WORKERS.iter().take(lanes).enumerate() {
         let start = boundary(i);
         let (send, recv) = mpsc::channel();
         worker
@@ -295,14 +304,12 @@ fn read_wave(paths: &[PathBuf], probe_from: usize) -> Option<Contents> {
             .ok()?;
         replies.push(recv);
     }
-    let last = boundary(lanes - 1);
-    let tail = read_files(&paths[last..], probe_from.saturating_sub(last))?;
+    let probed = probe()?;
     let mut contents = Vec::with_capacity(paths.len());
     for reply in replies {
         contents.extend(reply.recv().ok()??);
     }
-    contents.extend(tail);
-    Some(contents)
+    Some((contents, probed))
 }
 
 fn config_paths(repo: &gix::Repository) -> Option<Vec<PathBuf>> {

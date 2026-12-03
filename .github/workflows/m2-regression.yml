@@ -4,6 +4,11 @@ on:
   push:
     branches: [main, release/m2, release/m3]
   workflow_dispatch:
+    inputs:
+      linux_package_only:
+        description: Build and upload only the Linux release daemon
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, ubuntu-24.04]
+        os: ${{ fromJSON(inputs.linux_package_only && '["ubuntu-24.04"]' || '["windows-2022","ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
     steps:
@@ -60,12 +65,16 @@ jobs:
           if ((Get-Item $daemon).Length -ge 8000000) { throw 'Windows daemon exceeds 8 MB' }
           "LOOMGIT_DAEMON=$daemon" >> $env:GITHUB_ENV
       - name: Run Rust regression tests
+        if: ${{ !inputs.linux_package_only }}
         run: cargo test --locked --no-fail-fast
       - name: Run original Electron and plan tests
+        if: ${{ !inputs.linux_package_only }}
         run: node --test app/tests/git-workbench.test.cjs app/tests/updates.test.cjs tests/plan-m2.test.mjs
       - name: Replay M1, M2 and M3 via the release daemon
+        if: ${{ !inputs.linux_package_only }}
         run: node tests/run-native.cjs
       - name: Verify 100,055-commit history and Smartlog
+        if: ${{ !inputs.linux_package_only }}
         shell: pwsh
         run: |
           $env:LOOMGIT_HISTORY_FIXTURE = Join-Path $env:RUNNER_TEMP 'loomgit-history'
@@ -76,7 +85,7 @@ jobs:
           node tests/history-m3.cjs --query $env:LOOMGIT_HISTORY_FIXTURE history.json
           exit $LASTEXITCODE
       - name: Measure the Linux release under fetch
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && !inputs.linux_package_only
         env:
           LOOMGIT_BENCH_SAMPLES: '1'
         run: |
@@ -84,7 +93,7 @@ jobs:
             LOOMGIT_BENCH_CRLF=$((n == 4)) node tests/bench-native.cjs "$LOOMGIT_DAEMON" > "diff-$n.json"
           done
       - uses: actions/upload-artifact@v4
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && !inputs.linux_package_only
         with:
           name: loomgit-linux-verification
           retention-days: 1
