@@ -327,31 +327,96 @@ pub(super) fn checkout(c: &Client, p: &Value) -> Result<Value> {
         );
         let refspec = format!("+{source}:{target}");
         let url = git(c.cwd, &["remote", "get-url", "--", &c.remote])?;
-        let mut args = vec!["-c", "gc.auto=0", "-c", "http.followRedirects=false"];
-        // Pass the scoped header by environment so the token never enters argv.
-        let scope = format!(
-            "--config-env=http.{}/.extraHeader=LOOMGIT_FORGE_HTTP",
-            c.origin
-        );
-        let header = if !c.token.is_empty() && url.starts_with("https://") {
+        let incoming = tempfile::tempdir().map_err(|e| e.to_string())?;
+        let mut fetch_from = c.remote.as_str();
+        let mut import_ref = refspec.clone();
+        if !c.token.is_empty() && url.starts_with("https://") {
+            // A credentialed Git child must not inherit the checkout's hooks,
+            // helpers or transport config. Import its verified commit locally.
+            let format = git(c.cwd, &["rev-parse", "--show-object-format"])?;
+            git(
+                incoming.path(),
+                &[
+                    "init",
+                    "--bare",
+                    "--template=",
+                    &format!("--object-format={format}"),
+                    ".",
+                ],
+            )?;
+            let href = format!(
+                "{}/{}.git",
+                c.origin,
+                c.project
+                    .split('/')
+                    .map(encode)
+                    .collect::<Vec<_>>()
+                    .join("/")
+            );
+            let scope = format!(
+                "--config-env=http.{}/.extraHeader=LOOMGIT_FORGE_HTTP",
+                c.origin
+            );
             let account = if c.gh() { "x-access-token" } else { "oauth2" };
-            args.push(&scope);
-            Some(format!(
+            let header = format!(
                 "Authorization: Basic {}",
                 STANDARD.encode(format!("{account}:{}", c.token))
-            ))
-        } else {
-            None
-        };
-        args.extend([
-            "fetch",
-            "--no-tags",
-            "--no-write-fetch-head",
-            "--",
-            &c.remote,
-            &refspec,
-        ]);
-        git_env(c.cwd, &args, header.as_deref())?;
+            );
+            let verify = format!("http.sslVerify={}", !c.tls.insecure);
+            let ca = c
+                .tls
+                .bundle
+                .as_ref()
+                .map(|file| format!("http.sslCAInfo={}", file.path().display()));
+            let mut args = vec![
+                "-c",
+                "gc.auto=0",
+                "-c",
+                "http.followRedirects=false",
+                "-c",
+                &verify,
+                &scope,
+            ];
+            if c.tls.proxy.is_some() {
+                args.push("--config-env=http.proxy=LOOMGIT_FORGE_PROXY");
+            }
+            if let Some(ca) = &ca {
+                args.extend(["-c", ca]);
+            }
+            args.extend([
+                "fetch",
+                "--no-tags",
+                "--no-write-fetch-head",
+                "--",
+                &href,
+                &refspec,
+            ]);
+            git_env(
+                incoming.path(),
+                &args,
+                Some((&header, c.tls.proxy.as_deref())),
+            )?;
+            if git(incoming.path(), &["rev-parse", "--verify", &target])? != reviewed {
+                return Err("Review head changed. Refresh request.".into());
+            }
+            fetch_from = incoming.path().to_str().ok_or("Invalid temporary path")?;
+            import_ref = format!("+{target}:{target}");
+        }
+        git(
+            c.cwd,
+            &[
+                "-c",
+                "gc.auto=0",
+                "-c",
+                "http.followRedirects=false",
+                "fetch",
+                "--no-tags",
+                "--no-write-fetch-head",
+                "--",
+                fetch_from,
+                &import_ref,
+            ],
+        )?;
         if git(c.cwd, &["rev-parse", "--verify", &target])? != reviewed {
             return Err("Review head changed. Refresh request.".into());
         }

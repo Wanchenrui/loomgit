@@ -117,6 +117,7 @@ test('M4 daemon remains responsive after plugin fuel, memory and import errors',
   for (const [instructions,imports,error] of [
     [[0x03,0x40,0x0c,0,0x0b],false,/fuel/i], // loop; br 0; end
     [[0x41,0x81,0x02,0x40,0,0x1a],false,/grow|memory/i], // 257 pages; memory.grow; drop
+    [[0x41,0x80,0x80,0x04,0x28,2,0,0x1a],false,/bound/i], // Read the first byte beyond the single page.
     [[],true,/导入/],
   ]) {
     await r.write('.loomgit/probe.wasm',moduleBytes(instructions,imports))
@@ -124,6 +125,11 @@ test('M4 daemon remains responsive after plugin fuel, memory and import errors',
     assert.equal(records.find(p=>p.id==='probe').trusted,false)
     assert.equal(await r.diff('input.fixture'),null)
     await r.call('plugin.toggle',{id:'probe',trusted:true})
+    const start = process.hrtime.bigint()
+    await assert.rejects(r.diff('input.fixture','plugin.inspectDiff','staged'),error)
+    const elapsedMs = Number(process.hrtime.bigint() - start) / 1e6
+    t.diagnostic('sandbox staged RPC ' + error.source + ' ' + elapsedMs.toFixed(3) + ' ms')
+    if (error.source === 'fuel') assert.ok(elapsedMs < 100, 'fuel cutoff took ' + elapsedMs + ' ms')
     await assert.rejects(r.diff('input.fixture'),error)
     const next = await r.diff('ordinary.txt','repository.diff')
     assert.match(JSON.stringify(next),/changed/)

@@ -22,10 +22,29 @@ fn git(cwd: &Path, args: &[&str]) -> Result<String> {
     git_env(cwd, args, None)
 }
 
-fn git_env(cwd: &Path, args: &[&str], header: Option<&str>) -> Result<String> {
+fn git_env(cwd: &Path, args: &[&str], auth: Option<(&str, Option<&str>)>) -> Result<String> {
     let mut cmd = Command::new("git");
-    if let Some(value) = header {
-        cmd.env("LOOMGIT_FORGE_HTTP", value);
+    if let Some((value, proxy)) = auth {
+        cmd.env("LOOMGIT_FORGE_HTTP", value)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env(
+                "GIT_CONFIG_GLOBAL",
+                if cfg!(windows) { "NUL" } else { "/dev/null" },
+            );
+        if let Some(proxy) = proxy {
+            cmd.env("LOOMGIT_FORGE_PROXY", proxy);
+        }
+        for key in [
+            "GIT_CONFIG_COUNT",
+            "GIT_CONFIG_PARAMETERS",
+            "GIT_SSL_CAINFO",
+            "GIT_SSL_NO_VERIFY",
+            "GIT_DIR",
+            "GIT_WORK_TREE",
+            "GIT_COMMON_DIR",
+        ] {
+            cmd.env_remove(key);
+        }
     }
     #[cfg(windows)]
     {
@@ -42,7 +61,7 @@ fn git_env(cwd: &Path, args: &[&str], header: Option<&str>) -> Result<String> {
     if !out.status.success() {
         return Err(redact(
             String::from_utf8_lossy(&out.stderr).trim(),
-            header.unwrap_or(""),
+            auth.map_or("", |(header, _)| header),
         ));
     }
     Ok(String::from_utf8_lossy(&out.stdout)
@@ -113,7 +132,8 @@ impl<'a> Client<'a> {
         let credential = state
             .join("forge/credentials")
             .join(loomgit_patch::sha256(scope.as_bytes()));
-        let token = credentials::read(&credential, &scope)?;
+        let tls = Tls::load(cwd, &format!("{origin}/{project}.git"))?;
+        let token = credentials::read(&credential, &scope, &tls.trust)?;
         let api = if provider == "github" && host == "github.com" {
             "https://api.github.com".to_string()
         } else {
@@ -130,7 +150,6 @@ impl<'a> Client<'a> {
         } else {
             format!("{api}/projects/{}", encode(&project))
         };
-        let tls = Tls::load(cwd, &format!("{origin}/{project}.git"))?;
         Ok(Self {
             cwd,
             remote: remote.into(),
@@ -288,7 +307,12 @@ impl ForgeProvider for Client<'_> {
         }
         match method {
             "forge.authSave" => {
-                credentials::store(&self.credential, &self.scope, field(p, "token")?)?;
+                credentials::store(
+                    &self.credential,
+                    &self.scope,
+                    &self.tls.trust,
+                    field(p, "token")?,
+                )?;
                 Ok(json!({"authenticated":true}))
             }
             "forge.authLogout" => {

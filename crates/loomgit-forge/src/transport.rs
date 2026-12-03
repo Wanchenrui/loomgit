@@ -3,7 +3,7 @@ use regex::Regex;
 use serde_json::{json, Value};
 use std::{
     env,
-    io::Write,
+    io::{Read, Write},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::LazyLock,
@@ -97,7 +97,9 @@ pub(crate) fn encode(value: &str) -> String {
 pub(crate) struct Tls {
     pub ca: Option<String>,
     pub insecure: bool,
-    proxy: Option<String>,
+    pub proxy: Option<String>,
+    pub bundle: Option<tempfile::NamedTempFile>,
+    pub trust: String,
 }
 
 impl Tls {
@@ -122,10 +124,55 @@ impl Tls {
             Some("true" | "yes" | "on" | "1" | "") | None => false,
             _ => return Err("Invalid http.sslVerify value".into()),
         };
+        let proxy = matched("https.proxy").or_else(|| matched("http.proxy"));
+        let mut bundle = None;
+        let mut ca_hash = None;
+        if let Some(source) = &ca {
+            // Capture only public PEM certificates. Curl and Git must use the bytes
+            // approved with the credential even if the source file is replaced.
+            let mut bytes = Vec::new();
+            std::fs::File::open(repo.join(source))
+                .and_then(|file| file.take(8_388_609).read_to_end(&mut bytes))
+                .map_err(|e| format!("Cannot read http.sslCAInfo: {e}"))?;
+            if bytes.len() > 8_388_608 {
+                return Err("CA bundle exceeds 8 MiB".into());
+            }
+            let input = std::str::from_utf8(&bytes).map_err(|_| "Expected a PEM CA bundle")?;
+            let mut pem = String::new();
+            const BEGIN: &str = "-----BEGIN CERTIFICATE-----";
+            const END: &str = "-----END CERTIFICATE-----";
+            for block in input.split(BEGIN).skip(1) {
+                let (body, _) = block.split_once(END).ok_or("Incomplete PEM certificate")?;
+                if !body.bytes().all(|b| {
+                    b.is_ascii_whitespace()
+                        || b.is_ascii_alphanumeric()
+                        || matches!(b, b'+' | b'/' | b'=')
+                }) {
+                    return Err("Invalid PEM certificate".into());
+                }
+                pem.push_str(BEGIN);
+                pem.push('\n');
+                pem.push_str(body.trim());
+                pem.push('\n');
+                pem.push_str(END);
+                pem.push('\n');
+            }
+            if pem.is_empty() {
+                return Err("Expected a PEM CA bundle".into());
+            }
+            ca_hash = Some(loomgit_patch::sha256(&bytes));
+            let mut file = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
+            file.write_all(pem.as_bytes()).map_err(|e| e.to_string())?;
+            bundle = Some(file);
+        }
+        let trust =
+            loomgit_patch::sha256(json!([ca, ca_hash, insecure, proxy]).to_string().as_bytes());
         Ok(Self {
             ca,
             insecure,
-            proxy: matched("https.proxy").or_else(|| matched("http.proxy")),
+            proxy,
+            bundle,
+            trust,
         })
     }
 }
@@ -213,8 +260,8 @@ pub(crate) fn request(
             &format!("Authorization: Bearer {token}"),
         )?;
     }
-    if let Some(ca) = &tls.ca {
-        option(&mut config, "cacert", ca)?;
+    if let Some(file) = &tls.bundle {
+        option(&mut config, "cacert", &file.path().to_string_lossy())?;
         // Private CAs may publish no CRL. Schannel still verifies the chain,
         // hostname, dates and every available revocation result.
         #[cfg(windows)]

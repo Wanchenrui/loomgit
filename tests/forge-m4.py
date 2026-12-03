@@ -1,11 +1,15 @@
 """End-to-end contract checks against local GHES and GitLab TLS endpoints."""
 import argparse
+import base64
+import contextlib
 import hashlib
 import http.server
 import json
 import os
 from pathlib import Path
 import secrets
+import select
+import socket
 import shutil
 import ssl
 import subprocess
@@ -36,6 +40,43 @@ def certificate(root):
     return context
 
 
+@contextlib.contextmanager
+def forwarding_proxy(forge):
+    tunnels = []
+    endpoint = forge.server.server_address
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def do_CONNECT(self):
+            if self.path != f"{endpoint[0]}:{endpoint[1]}" or self.headers.get("Authorization"):
+                self.send_error(403)
+                return
+            tunnels.append(self.path)
+            with socket.create_connection(endpoint, timeout=5) as upstream:
+                self.send_response(200)
+                self.end_headers()
+                sockets = [self.connection, upstream]
+                while True:
+                    ready, _, _ = select.select(sockets, [], [], 10)
+                    if not ready:
+                        return
+                    for incoming in ready:
+                        data = incoming.recv(65536)
+                        if not data:
+                            return
+                        (upstream if incoming is self.connection else self.connection).sendall(data)
+
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}", tunnels
+        finally:
+            server.shutdown()
+            worker.join()
+
+
 class Forge:
     def __init__(self, kind, tls, sha):
         self.kind, self.sha = kind, sha
@@ -46,6 +87,7 @@ class Forge:
         self.approved = False
         self.race_on_merge = False
         self.community = False
+        self.git_requests = 0
         outer = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -56,6 +98,28 @@ class Forge:
                 try:
                     url = urlsplit(self.path)
                     payload = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                    if ".git/" in url.path:
+                        name = "x-access-token" if outer.kind == "github" else "oauth2"
+                        expected = b"Basic " + base64.b64encode((name + ":" + outer.token).encode())
+                        assert self.headers.get("Authorization", "").encode() == expected
+                        action = url.path.split(".git/", 1)[1]
+                        assert action in ("info/refs", "git-upload-pack")
+                        env = dict(os.environ, GIT_PROJECT_ROOT=str(outer.bare.parent), GIT_HTTP_EXPORT_ALL="1",
+                                   PATH_INFO="/" + outer.bare.name + "/" + action, QUERY_STRING=url.query,
+                                   REQUEST_METHOD=self.command, CONTENT_TYPE=self.headers.get("Content-Type",""),
+                                   CONTENT_LENGTH=str(len(payload)), HTTP_GIT_PROTOCOL=self.headers.get("Git-Protocol",""))
+                        reply = subprocess.run(["git", "http-backend"], input=payload, env=env,
+                                               capture_output=True, check=True).stdout
+                        headers, content = reply.split(b"\r\n\r\n", 1)
+                        self.send_response(200)
+                        for row in headers.split(b"\r\n"):
+                            key, value = row.decode().split(":", 1)
+                            self.send_header(key, value.strip())
+                        self.send_header("Content-Length", str(len(content)))
+                        self.end_headers()
+                        self.wfile.write(content)
+                        outer.git_requests += 1
+                        return
                     body = json.loads(payload) if payload else {}
                     auth = self.headers.get("Authorization", "")
                     status, result = outer.handle(self.command, url.path, parse_qs(url.query), body, auth)
@@ -260,12 +324,17 @@ def main():
         shutil.copy2(executable,binary)
         result["daemonSha256"]=hashlib.sha256(binary.read_bytes()).hexdigest()
         ctx=certificate(root)
+        extra=root/"second-ca"
+        extra.mkdir()
+        certificate(extra)
         repo,sha,original=init_repo(root)
         state=root/"state"
         env=dict(os.environ, LOOMGIT_STATE_DIR=str(state), LOOMGIT_FORGE_KEY=secrets.token_hex(32),
-                 NO_PROXY="127.0.0.1,localhost", no_proxy="127.0.0.1,localhost", GIT_CONFIG_NOSYSTEM="1",
+                 GIT_CONFIG_NOSYSTEM="1",
                  GIT_CONFIG_GLOBAL=os.devnull)
-        env.pop("GIT_SSL_CAINFO",None)
+        for name in list(env):
+            if name.lower() in ("http_proxy","https_proxy","all_proxy","no_proxy","git_ssl_cainfo"):
+                del env[name]
         child=subprocess.Popen([str(binary)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)
         events=[]
         count=0
@@ -370,14 +439,50 @@ def main():
                         assert ce["required"]==0 and ce["rules"]==[] and ce["approvedBy"]==["owner"]
                     raw=b"".join(f.read_bytes() for f in state.rglob("*") if f.is_file())
                     assert server.token.encode() not in raw
-                    run(["git","config",f"http.{server.origin}/.sslVerify","false"],repo)
-                    assert forge("status")["tlsVerifyDisabled"]
+                    pem=root/"ca.pem"
+                    approved=pem.read_bytes()
+                    pem.write_bytes(approved+(extra/"ca.pem").read_bytes())
+                    assert "401" in forge("listRequests",err=True)
+                    assert not forge("status")["authenticated"]
+                    pem.write_bytes(approved)
+                    assert forge("status")["authenticated"]
+                    with forwarding_proxy(server) as (address,tunnels):
+                        run(["git","config",f"http.{server.origin}/.proxy",address],repo)
+                        assert not forge("status")["authenticated"]
+                        assert "401" in forge("listRequests",err=True)
+                        forge("authSave",token=server.token)
+                        assert forge("listRequests")["requests"]
+                        assert tunnels
+                        server.bare=root/(kind+".git")
+                        run(["git","clone","--bare",str(repo),str(server.bare)])
+                        remote_sha=run(["git","-c","user.name=Fixture","-c","user.email=forge@example.invalid",
+                                        "commit-tree",sha+"^{tree}","-p",sha,"-m",kind+" remote review"],server.bare).decode().strip()
+                        remote_ref=("refs/pull/1/head" if kind=="github" else "refs/merge-requests/1/head")
+                        run(["git","update-ref",remote_ref,remote_sha],server.bare)
+                        if kind=="github": server.requests[1]["head"]["sha"]=remote_sha
+                        else: server.requests[1]["sha"]=remote_sha
+                        before=server.git_requests
+                        checked=forge("checkoutRequest",id=1,sha=remote_sha)
+                        assert checked["ref"]==remote_sha and server.git_requests>before
+                        run(["git","cat-file","-e",remote_sha+"^{commit}"], repo)
+                        before=server.git_requests
+                        assert forge("checkoutRequest",id=1,sha=remote_sha)["ref"]==remote_sha
+                        assert server.git_requests==before
+                        run(["git","config",f"http.{server.origin}/.sslVerify","false"],repo)
+                        status=forge("status")
+                        assert status["tlsVerifyDisabled"] and not status["authenticated"]
+                        assert "401" in forge("listRequests",err=True)
+                        forge("authSave",token=server.token)
+                        assert forge("listRequests")["requests"]
                     forge("authLogout")
                     assert not forge("status")["authenticated"]
                     assert not server.errors,server.errors
                     print(f"{kind}: verified {len(server.records)} HTTPS requests", flush=True)
                     result["providers"][kind]={"requests":len(server.records),"unknownCaRejected":True,
-                                             "sslCAInfoAccepted":True,"staleMergeRejected":True,"merged":True,"project":project}
+                                             "sslCAInfoAccepted":True,"changedCaWithheldToken":True,
+                                             "changedProxyWithheldToken":True,"tlsDowngradeWithheldToken":True,
+                                             "authorizedProxyTunnels":len(tunnels),"authenticatedGitRequests":server.git_requests,
+                                             "staleMergeRejected":True,"merged":True,"project":project}
                 finally:
                     server.close()
         finally:

@@ -1,7 +1,7 @@
 use crate::Result;
 use std::{fs, io::Write, path::Path};
 
-pub(crate) fn store(path: &Path, scope: &str, token: &str) -> Result<()> {
+pub(crate) fn store(path: &Path, scope: &str, trust: &str, token: &str) -> Result<()> {
     if token.is_empty() || token.len() > 8192 || token.chars().any(char::is_control) {
         return Err("Invalid forge access token".into());
     }
@@ -12,7 +12,7 @@ pub(crate) fn store(path: &Path, scope: &str, token: &str) -> Result<()> {
     if crate::git(directory, &["rev-parse", "--git-dir"]).is_ok() {
         return Err("Choose a credential state directory outside Git repositories".into());
     }
-    let sealed = crypt(path, scope, token.as_bytes(), true)?;
+    let sealed = crypt(path, scope, format!("{trust}\n{token}").as_bytes(), true)?;
     write(path, &sealed)
 }
 
@@ -27,12 +27,18 @@ pub(crate) fn write(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn read(path: &Path, scope: &str) -> Result<String> {
+pub(crate) fn read(path: &Path, scope: &str, trust: &str) -> Result<String> {
     match fs::read(path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
         Err(e) => Err(e.to_string()),
-        Ok(data) => String::from_utf8(crypt(path, scope, &data, false)?)
-            .map_err(|_| "Invalid credential".into()),
+        Ok(data) => {
+            let value = String::from_utf8(crypt(path, scope, &data, false)?)
+                .map_err(|_| "Invalid credential")?;
+            Ok(match value.split_once('\n') {
+                Some((saved, token)) if saved == trust => token.into(),
+                _ => String::new(),
+            })
+        }
     }
 }
 

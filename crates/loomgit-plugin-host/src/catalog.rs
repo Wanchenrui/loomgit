@@ -148,7 +148,7 @@ impl Plugin {
                 .invoke(export, input, 100_000_000)
         } else {
             Sandbox::compile(self.wasm.as_deref().ok_or("未声明 wasm 模块")?)?
-                .invoke(export, input, 200_000)
+                .invoke(export, input, 24_000)
         }
     }
 }

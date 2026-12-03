@@ -189,7 +189,40 @@ fn archived_grammar(path: &Path) -> String {
         .unwrap_or_else(|err| panic!("invalid public grammar UTF-8: {}", err.utf8_error()))
 }
 
+// The compiler can see encrypted registry headers even when its stdin is clear.
+#[cfg(windows)]
+fn include_headers(source: &str, directory: &Path, include_dir: &Path) -> String {
+    let mut expanded = String::with_capacity(source.len());
+    for line in source.lines() {
+        let include = line
+            .trim()
+            .strip_prefix("#include ")
+            .and_then(|s| s.trim().strip_prefix('"')?.strip_suffix('"'));
+        if let Some(name) = include {
+            let path = directory.join(name);
+            let path = if path.is_file() {
+                path
+            } else {
+                include_dir.join(name)
+            };
+            let path = std::path::absolute(path).expect("grammar include path");
+            let header = read_grammar(&path, "#");
+            expanded.push_str(&include_headers(
+                &header,
+                path.parent().unwrap(),
+                include_dir,
+            ));
+        } else {
+            expanded.push_str(line);
+        }
+        expanded.push('\n');
+    }
+    expanded
+}
+
 fn compile_stream(dir: &Path, object: &Path, source: &str) {
+    #[cfg(windows)]
+    let source = include_headers(source, dir, dir);
     let mut config = compiler(dir);
     // cl.exe does not accept source on stdin. clang-cl provides the same MSVC target ABI.
     if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
@@ -293,8 +326,10 @@ fn compact(name: &str, dir: &Path, out: &Path) -> String {
     cc.object(&compact_object);
     let scanner = dir.join("scanner.c");
     if scanner.is_file() {
-        let object = out.join(format!("scanner_{name}.o"));
+        let object = out.join(format!("{name}_scanner.o"));
         compile_stream(dir, &object, &read_grammar(&scanner, "#include"));
+        let bytes = fs::read(&object).expect("compiled scanner object");
+        object::File::parse(bytes.as_slice()).expect("valid scanner object");
         cc.object(object);
     }
     cc.compile(&format!("loomgit_{name}"));

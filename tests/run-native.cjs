@@ -11,7 +11,8 @@ const root = path.resolve(__dirname, '..')
 const suites = [
   ['--require', path.join(__dirname, 'register-native.cjs'), '--test-skip-pattern=' + legacyOnly, 'app/tests/git-workbench.test.cjs'],
   ['tests/native.test.cjs', 'tests/legacy.test.cjs', 'tests/daemon-m2.test.cjs'],
-  ['tests/assets-m3.test.cjs','tests/asset-services-m3.test.cjs','tests/merge-m3.test.cjs','tests/rebase-m3.test.cjs','tests/plugins-m4.test.cjs']
+  ['tests/assets-m3.test.cjs','tests/asset-services-m3.test.cjs','tests/merge-m3.test.cjs','tests/rebase-m3.test.cjs'],
+  ['tests/plugins-m4.test.cjs']
 ]
 for (const suite of suites) {
   const result = spawnSync(process.execPath, ['--test', ...suite], { cwd: root, stdio: 'inherit' })

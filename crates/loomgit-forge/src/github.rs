@@ -223,7 +223,12 @@ fn device(c: &Client, p: &Value, start: bool) -> Result<Value> {
             json!({"deviceCode":field(&response,"device_code")?,"userCode":field(&response,"user_code")?,"verificationUri":field(&response,"verification_uri")?,"interval":response["interval"],"expiresIn":response["expires_in"]}),
         );
     }
-    credentials::store(&c.credential, &c.scope, field(&response, "access_token")?)?;
+    credentials::store(
+        &c.credential,
+        &c.scope,
+        &c.tls.trust,
+        field(&response, "access_token")?,
+    )?;
     Ok(json!({"authenticated":true,"pending":false}))
 }
 fn pipelines(c: &Client, id: u64) -> Result<Value> {
