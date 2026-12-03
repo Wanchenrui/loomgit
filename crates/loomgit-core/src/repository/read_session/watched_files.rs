@@ -3,16 +3,19 @@ use std::{
     collections::HashSet,
     fs::{self, File},
     io::{self, Read, Seek},
-    os::windows::{ffi::OsStrExt, fs::MetadataExt},
+    os::windows::{ffi::OsStrExt, fs::MetadataExt, io::AsRawHandle},
     path::{Component, PathBuf, Prefix},
     sync::{mpsc, LazyLock},
 };
 use windows_sys::Win32::{
-    Foundation::{HANDLE, INVALID_HANDLE_VALUE, WAIT_TIMEOUT},
+    Foundation::{
+        ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, HANDLE, INVALID_HANDLE_VALUE, WAIT_TIMEOUT,
+    },
     Storage::FileSystem::{
-        FindCloseChangeNotification, FindFirstChangeNotificationW, GetDriveTypeW,
-        FILE_ATTRIBUTE_REPARSE_POINT, FILE_NOTIFY_CHANGE_ATTRIBUTES, FILE_NOTIFY_CHANGE_DIR_NAME,
-        FILE_NOTIFY_CHANGE_FILE_NAME,
+        FileStandardInfo, FindCloseChangeNotification, FindFirstChangeNotificationW, GetDriveTypeW,
+        GetFileAttributesW, GetFileInformationByHandleEx, FILE_ATTRIBUTE_REPARSE_POINT,
+        FILE_NOTIFY_CHANGE_ATTRIBUTES, FILE_NOTIFY_CHANGE_DIR_NAME, FILE_NOTIFY_CHANGE_FILE_NAME,
+        FILE_STANDARD_INFO, INVALID_FILE_ATTRIBUTES,
     },
     System::Threading::WaitForSingleObject,
 };
@@ -28,8 +31,8 @@ impl Drop for DirectoryChange {
 }
 
 enum Input {
-    Absent,
-    Present,
+    Missing(Vec<u16>),
+    Probe(Vec<u16>),
     Bytes(File),
 }
 
@@ -87,17 +90,18 @@ impl Files {
         }
         let mut inputs = Vec::with_capacity(paths.len());
         for (i, path) in paths.iter().enumerate() {
+            let wide = || path.as_os_str().encode_wide().chain(Some(0)).collect();
+            if i >= probe_from {
+                inputs.push(Input::Probe(wide()));
+                continue;
+            }
             inputs.push(match fs::symlink_metadata(path) {
-                Err(e) if e.kind() == io::ErrorKind::NotFound => Input::Absent,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Input::Missing(wide()),
                 Ok(meta)
                     if meta.is_file()
                         && meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0 =>
                 {
-                    if i >= probe_from {
-                        Input::Present
-                    } else {
-                        Input::Bytes(File::open(path).ok()?)
-                    }
+                    Input::Bytes(File::open(path).ok()?)
                 }
                 _ => return None,
             });
@@ -126,9 +130,25 @@ impl Files {
             .inputs
             .iter_mut()
             .map(|input| match input {
-                Input::Absent => Some(None),
-                Input::Present => Some(Some(Vec::new())),
+                // Name notifications can be delivered after the writer returns.
+                // Always query the live name for new attributes and optional configuration.
+                Input::Missing(path) => (!exists(path)?).then_some(None),
+                Input::Probe(path) => Some(exists(path)?.then(Vec::new)),
                 Input::Bytes(file) => {
+                    let mut info: FILE_STANDARD_INFO = unsafe { std::mem::zeroed() };
+                    if unsafe {
+                        GetFileInformationByHandleEx(
+                            file.as_raw_handle(),
+                            FileStandardInfo,
+                            (&mut info as *mut FILE_STANDARD_INFO).cast(),
+                            std::mem::size_of_val(&info) as u32,
+                        )
+                    } == 0
+                        || info.DeletePending
+                        || info.NumberOfLinks == 0
+                    {
+                        return None;
+                    }
                     file.rewind().ok()?;
                     let mut bytes = Vec::new();
                     file.read_to_end(&mut bytes).ok()?;
@@ -137,6 +157,16 @@ impl Files {
             })
             .collect::<Option<Contents>>()?;
         self.unchanged().then_some(contents)
+    }
+}
+
+fn exists(path: &[u16]) -> Option<bool> {
+    if unsafe { GetFileAttributesW(path.as_ptr()) } != INVALID_FILE_ATTRIBUTES {
+        return Some(true);
+    }
+    match io::Error::last_os_error().raw_os_error()? as u32 {
+        ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND => Some(false),
+        _ => None,
     }
 }
 
@@ -230,7 +260,9 @@ mod tests {
             assert_eq!(content[0].as_deref(), Some(&b"new"[..]));
         }
         fs::write(&attr, b"* -diff").unwrap();
-        assert!(cached.read(&paths, 1).is_none());
+        if let Some(contents) = cached.read(&paths, 1) {
+            assert!(contents[1].is_some());
+        }
         let next = root.path().join("index.lock");
         fs::write(&next, b"abc").unwrap();
         let mut cached = Files::open(paths.clone(), 1).unwrap();
