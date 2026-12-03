@@ -198,7 +198,7 @@ test('manual bisect accepts skip, good and bad marks and resets the original bra
   }
   const final=await call('bisect.status')
   assert.equal(final.finished,true)
-  assert.match(final.log,new RegExp('# first bad commit: \\['+commits[6]+'\\]'))
+  assert.match(final.log,new RegExp("# first (?:bad|'bad') commit: \\["+commits[6]+"\\]"))
   assert.ok(marks.has('good')&&marks.has('bad'))
   assert.ok(final.log.includes('git bisect skip '+commits[4]))
   await call('bisect.reset')

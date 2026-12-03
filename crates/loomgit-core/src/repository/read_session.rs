@@ -6,6 +6,9 @@ use std::{
     sync::Arc,
 };
 
+#[cfg(windows)]
+mod watched_files;
+
 type Contents = Vec<Option<Vec<u8>>>;
 
 pub(super) struct ReadSession {
@@ -13,6 +16,8 @@ pub(super) struct ReadSession {
     paths: Vec<PathBuf>,
     contents: Option<Contents>,
     index: Option<(Vec<u8>, Arc<gix::index::File>)>,
+    #[cfg(windows)]
+    diff_files: watched_files::Cache,
 }
 
 impl ReadSession {
@@ -23,6 +28,8 @@ impl ReadSession {
             paths,
             contents: None,
             index: None,
+            #[cfg(windows)]
+            diff_files: Default::default(),
         }
     }
 
@@ -42,8 +49,14 @@ impl ReadSession {
         paths.push(path.clone());
         let attr_start = paths.len();
         paths.extend_from_slice(&attrs.paths);
-        let mut contents =
-            read_wave(&paths, attr_start + attrs.globals).ok_or("无法读取仓库配置或索引。")?;
+        let probe_from = attr_start + attrs.globals;
+        #[cfg(windows)]
+        let wave = self.diff_files.read(&paths, probe_from);
+        #[cfg(not(windows))]
+        let wave: Option<Contents> = None;
+        let mut contents = wave
+            .or_else(|| read_wave(&paths, probe_from))
+            .ok_or("无法读取仓库配置或索引。")?;
         let mut attr_contents = contents.split_off(attr_start);
         let bytes = contents.pop().flatten().ok_or("仓库没有索引。")?;
         let changed = self.contents.as_ref() != Some(&contents);

@@ -10,8 +10,10 @@ impl Repository {
             }
             let log = self.git(&["bisect", "log"])?;
             let head = self.commit_id("HEAD")?;
-            return Ok(json!({"active":true,"head":head,"log":log,
-                "finished":log.lines().any(|line| line.starts_with("# first bad commit:"))}));
+            let finished = log.lines().any(|line| {
+                line.starts_with("# first bad commit:") || line.starts_with("# first 'bad' commit:")
+            });
+            return Ok(json!({"active":true,"head":head,"log":log,"finished":finished}));
         }
         if action != "start" && !active {
             return Err("当前没有进行中的二分排障。".into());

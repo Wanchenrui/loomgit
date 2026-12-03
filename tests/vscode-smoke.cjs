@@ -99,7 +99,8 @@ async function run() {
     await work.getByLabel('创建后在新窗口打开').uncheck()
     const addStarted=performance.now()
     await work.getByRole('button',{name:'创建工作树',exact:true}).click()
-    const row=work.locator('[data-row]').filter({hasText:newPath})
+    const rows=work.locator('[data-row]')
+    const row=rows.filter({hasText:newPath}).or(rows.filter({hasText:newPath.split(path.sep).join('/')}))
     await row.waitFor()
     const worktreeAddMs=performance.now()-addStarted
     assert.equal(fs.statSync(cache,{bigint:true}).mtimeNs,original)

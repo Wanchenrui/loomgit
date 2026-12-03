@@ -120,8 +120,12 @@ async function run(){
     const clickedAt=Date.now(), addStarted=performance.now()
     await js("document.querySelector('.lg-assets input[type=checkbox]:checked')?.click()")
     await js("(()=>{const input=document.querySelector('.lg-assets input[name=path]');input.value="+JSON.stringify(linked)+";input.form.requestSubmit()})()")
-    const selectLinked = "(()=>{const row=[...document.querySelectorAll('[data-row]')].find(r=>r.querySelector('small')?.textContent.toLowerCase()==="+JSON.stringify(linked.toLowerCase())+");row?.click();return !!row})()"
-    await until(()=>js(selectLinked),'created worktree row')
+    const selectLinked = "(()=>{const row=[...document.querySelectorAll('[data-row]')].find(r=>r.querySelector('small')?.textContent.replaceAll(String.fromCharCode(92),'/').toLowerCase()==="+JSON.stringify(linked.split(path.sep).join('/').toLowerCase())+");row?.click();return !!row})()"
+    await until(async()=>{
+      const error=await js("document.querySelector('.lg-alert, .lg-assets [role=alert]')?.textContent")
+      if(error)throw Error(error)
+      return js(selectLinked)
+    },'created worktree row')
     const worktreeAddMs=performance.now()-addStarted
     const checkCache=()=>{
       assert.equal(fs.statSync(cache,{bigint:true}).mtimeNs,stamp)
