@@ -273,7 +273,13 @@ public final class Probe implements IStartup {
         until("Linked workbench opened its repository", () -> ui(() -> {
             Browser child = find(linkedWindow[0].getShell());
             if (child == null) return false;
-            return Boolean.TRUE.equals(child.evaluate("return document.querySelector('.lg-repo-label')?.title.replaceAll('\\\\','/').toLowerCase()==='"+location.toLowerCase(java.util.Locale.ROOT)+"'"));
+            // Older vendor SWT exposes the Browser control before Edge creates ICoreWebView2.
+            try {
+                if (!child.getUrl().startsWith("http://127.0.0.1:")) return false;
+                return Boolean.TRUE.equals(child.evaluate("return document.querySelector('.lg-repo-label')?.title.replaceAll('\\\\','/').toLowerCase()==='"+location.toLowerCase(java.util.Locale.ROOT)+"'"));
+            } catch (NullPointerException | org.eclipse.swt.SWTException notReady) {
+                return false;
+            }
         }));
         ui(() -> {
             linkedWindow[0].close();

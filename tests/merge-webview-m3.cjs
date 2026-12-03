@@ -50,7 +50,7 @@ async function main() {
   const child = spawn(binary,[repo],{windowsHide:true,env:{...env,LOOMGIT_STATE_DIR:path.join(scratch,'state'),
     WEBVIEW2_USER_DATA_FOLDER:path.join(scratch,'webview'),WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-address=127.0.0.1 --remote-debugging-port='+port}})
   const stopped = once(child,'close')
-  let browser
+  let browser, page
   try {
     const deadline = Date.now()+90000
     while (!browser && Date.now()<deadline) {
@@ -59,7 +59,7 @@ async function main() {
     }
     assert(browser,'WebView2 connection timed out')
     const pages=browser.contexts()[0].pages()
-    const page=pages.find(p=>p.url().includes('tauri.localhost')) ?? pages[0]
+    page=pages.find(p=>p.url().includes('tauri.localhost')) ?? pages[0]
     page.setDefaultTimeout(60000)
     const grid=page.locator('.lg-merge-grid')
     await grid.waitFor()
@@ -77,7 +77,9 @@ async function main() {
     assert(refs.some(ref=>git(['rev-parse',ref+':data']).trim()===markers))
     console.log(JSON.stringify({panes:4,source:'app.ts',result:'matched HEAD bytes',trash:'matched original conflict blob',sequencer:'continued'}))
   } finally {
+    if (page) await page.evaluate(() => { void window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:'main'}) }).catch(()=>{})
     if (browser) await browser.close().catch(()=>{})
+    for(let i=0; child.exitCode===null && i<50; i++) await delay(100)
     if(child.exitCode===null) child.kill()
     await stopped
     assert(path.basename(scratch).startsWith('loomgit-merge-webview-') && path.dirname(scratch)===fs.realpathSync.native(os.tmpdir()))

@@ -1,0 +1,175 @@
+{
+  "scope": "Installed Windows candidate prior to the compact plugin runtime",
+  "install": {
+    "installerSha256": "7A1C8698C531E78E53DA4217336753B8042FAF7B82FFD73F63639C3F39309EA9",
+    "desktopSha256": "BB997F934243E0CBE63C789ABE24918C44C27717906F2A1C7C1D4239AEBB0274",
+    "exitCode": 0,
+    "installedVersion": "0.8.0"
+  },
+  "startup": {
+    "mode": "Native",
+    "executable": "C:\\Users\\MWSX0003\\AppData\\Local\\LoomGit\\loomgit-desktop.exe",
+    "requestedSamples": 3,
+    "results": [
+      {
+        "sample": 1,
+        "processStartedMs": 52.93,
+        "selectorMs": 102.33,
+        "page": {
+          "observedReactMs": 2835,
+          "navigationMs": 2746,
+          "domMs": 2780,
+          "reactCommitMs": 2786,
+          "repositoryVisibleMs": 2874,
+          "version": "0.8.0",
+          "verifiedFile": "sample.txt"
+        },
+        "stages": [
+          "loomgit.startup entry 4 us",
+          "loomgit.startup native-dialog-init 8424 us",
+          "loomgit.startup native-dialog-shown 32358 us",
+          "loomgit.startup native-input-ready 146619 us",
+          "loomgit.startup tauri-run 237143 us",
+          "loomgit.startup webview-created 2682485 us",
+          "loomgit.startup navigation-start 2691671 us",
+          "loomgit.startup navigation-end 2710985 us",
+          "loomgit.startup react-ready 2766178 us"
+        ]
+      },
+      {
+        "sample": 2,
+        "processStartedMs": 39.25,
+        "selectorMs": 162.27,
+        "page": {
+          "observedReactMs": 3073,
+          "navigationMs": 2940,
+          "domMs": 3014,
+          "reactCommitMs": 3021,
+          "repositoryVisibleMs": 3324,
+          "version": "0.8.0",
+          "verifiedFile": "sample.txt"
+        },
+        "stages": [
+          "loomgit.startup entry 6 us",
+          "loomgit.startup native-dialog-init 9783 us",
+          "loomgit.startup native-dialog-shown 34321 us",
+          "loomgit.startup native-input-ready 102337 us",
+          "loomgit.startup tauri-run 127238 us",
+          "loomgit.startup webview-created 2904700 us",
+          "loomgit.startup navigation-start 2930826 us",
+          "loomgit.startup navigation-end 2955793 us",
+          "loomgit.startup react-ready 3017216 us"
+        ]
+      },
+      {
+        "sample": 3,
+        "processStartedMs": 42.75,
+        "selectorMs": 160.73,
+        "page": {
+          "observedReactMs": 3126,
+          "navigationMs": 2987,
+          "domMs": 3052,
+          "reactCommitMs": 3059,
+          "repositoryVisibleMs": 3260,
+          "version": "0.8.0",
+          "verifiedFile": "sample.txt"
+        },
+        "stages": [
+          "loomgit.startup entry 4 us",
+          "loomgit.startup native-dialog-init 10578 us",
+          "loomgit.startup native-dialog-shown 27968 us",
+          "loomgit.startup native-input-ready 97614 us",
+          "loomgit.startup tauri-run 163307 us",
+          "loomgit.startup webview-created 2945508 us",
+          "loomgit.startup navigation-start 2965589 us",
+          "loomgit.startup navigation-end 2990464 us",
+          "loomgit.startup react-ready 3062829 us"
+        ]
+      }
+    ],
+    "medianMs": 160.73
+  },
+  "graph": {
+    "commits": 100055,
+    "selected": "de48bc0780001af54ba3b7ff5ebef240bbe33a9e",
+    "firstPaintMs": 102.20000000298023,
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0",
+    "dpr": 1,
+    "viewport": [
+      1240,
+      800
+    ],
+    "capturedAt": "2026-12-03T10:42:31.374Z",
+    "openToHistoryClickMs": 3229.39990234375,
+    "openToFirstGraphMs": 3331.5999023467302,
+    "fps": 99.61813049975098,
+    "p95FrameMs": 10.100000000000364,
+    "maxFrameMs": 10.199999999998909,
+    "renderedFrames": 181,
+    "clampedFrames": 0,
+    "frames": 181,
+    "initialRows": 100055,
+    "endRows": 100055,
+    "streaming": {
+      "fps": 99.6126175982291,
+      "p95FrameMs": 10.200000000000045,
+      "maxFrameMs": 10.300000000000182,
+      "renderedFrames": 181,
+      "clampedFrames": 0,
+      "frames": 181,
+      "initialRows": 250,
+      "endRows": 1750
+    },
+    "domRows": 43,
+    "sha256": "bb997f934243e0cbe63c789abe24918c44c27717906f2a1c7c1d4239aebb0274"
+  },
+  "worktree": {
+    "rpc": [
+      {
+        "method": "worktree.add",
+        "startMs": 6.199951171875,
+        "endMs": 1330.300048828125
+      },
+      {
+        "method": "repository.snapshot",
+        "startMs": 1330.599853515625,
+        "endMs": 1869.699951171875
+      },
+      {
+        "method": "changelist.list",
+        "startMs": 1873.599853515625,
+        "endMs": 1876.300048828125
+      },
+      {
+        "method": "repository.snapshot",
+        "startMs": 1900.199951171875,
+        "endMs": 2453.800048828125
+      },
+      {
+        "method": "changelist.list",
+        "startMs": 2454.699951171875,
+        "endMs": 2460
+      },
+      {
+        "method": "host.openWorktree",
+        "startMs": 1916.599853515625,
+        "endMs": 2644.300048828125
+      }
+    ],
+    "capturedAt": "2026-12-03T10:43:04.428Z",
+    "sha256": "bb997f934243e0cbe63c789abe24918c44c27717906f2a1c7c1d4239aebb0274",
+    "gitStartMs": 252,
+    "gitDurationMs": 1083.142,
+    "gitExitMs": 1297,
+    "worktreeAddMs": 1910.4840000000004,
+    "webViewTargetMs": 813.0626000000011,
+    "visibleMs": 810.5079000000005,
+    "openWorktreeVisibleMs": 810.5079000000005,
+    "visibilityMethod": "tauri.isVisible",
+    "repositoryReadyMs": 1500.2644,
+    "cachePreserved": true,
+    "removeAfterCloseAttempts": 1,
+    "semanticChanges": 1,
+    "rawTogglePreservedBytes": true
+  }
+}

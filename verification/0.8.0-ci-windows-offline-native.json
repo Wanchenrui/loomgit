@@ -1,0 +1,14 @@
+{
+  "command": [
+    "node",
+    "tests/run-native.cjs"
+  ],
+  "exitCode": 0,
+  "loopbackEvents": 53,
+  "daemonSha256": "891275375627ba4d114a2745a97ff2f21394d20bd52c107f3808890ad5cd3cf2",
+  "tracedChildStarts": 5570,
+  "daemonStarts": 36,
+  "controlLoopbackEvents": 1,
+  "externalEvents": 0,
+  "externalAddresses": []
+}

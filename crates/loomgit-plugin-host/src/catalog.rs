@@ -11,7 +11,7 @@ use std::{
 };
 
 const BUILTIN: &str = include_str!("../../../packages/plugin-embedded-diff/plugin.toml");
-const MODULE: &[u8] = include_bytes!("../../../packages/plugin-embedded-diff/embedded-diff.wasm");
+const MODULE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/embedded-diff.deflate"));
 const MAX_MANIFEST: usize = 128 * 1024;
 const MAX_MODULE: usize = 2 * 1024 * 1024;
 
@@ -126,7 +126,23 @@ impl Plugin {
         static SANDBOX: OnceLock<Result<Sandbox>> = OnceLock::new();
         if self.source == Source::Builtin {
             SANDBOX
-                .get_or_init(|| Sandbox::compile(MODULE))
+                .get_or_init(|| {
+                    let record = std::hint::black_box(MODULE)
+                        .strip_prefix(b"LoomGit embedded-diff\x00")
+                        .ok_or("内置插件记录无效")?;
+                    let (header, data) = record.split_at_checked(8).ok_or("缺少内置插件长度")?;
+                    let raw = u32::from_le_bytes(header[..4].try_into().unwrap()) as usize;
+                    let packed = u32::from_le_bytes(header[4..].try_into().unwrap()) as usize;
+                    if packed != data.len() || raw > MAX_MODULE {
+                        return Err("内置插件长度无效".into());
+                    }
+                    let bytes = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(data, raw)
+                        .map_err(|_| "内置插件压缩数据无效".to_string())?;
+                    if bytes.len() != raw {
+                        return Err("内置插件解压长度不符".into());
+                    }
+                    Sandbox::compile(&bytes)
+                })
                 .as_ref()
                 .map_err(String::clone)?
                 .invoke(export, input, 100_000_000)
@@ -218,7 +234,7 @@ fn read_manifest(
     let parsed: Value = if path.extension().and_then(|s| s.to_str()) == Some("json") {
         serde_json::from_str(s).map_err(|e| e.to_string())?
     } else {
-        toml::from_str(s).map_err(|e| e.to_string())?
+        basic_toml::from_str(s).map_err(|e| e.to_string())?
     };
     let entries = parsed
         .get("plugins")
@@ -244,7 +260,8 @@ fn read_manifest(
 
 pub(crate) fn discover(state: &Path, repo: &Path) -> Result<Vec<Plugin>> {
     let settings = settings(state)?;
-    let builtin = toml::from_str(BUILTIN).map_err(|e| e.to_string())?;
+    let parsed: Value = basic_toml::from_str(BUILTIN).map_err(|e| e.to_string())?;
+    let builtin = serde_json::from_value(parsed).map_err(|e| e.to_string())?;
     let mut plugins = vec![make_plugin(
         builtin,
         &[],
@@ -318,7 +335,8 @@ pub fn toggle(
         pref.trust = value.then_some(plugin.digest);
     }
     let mut file = tempfile::NamedTempFile::new_in(state).map_err(|e| e.to_string())?;
-    serde_json::to_writer(&mut file, &settings).map_err(|e| e.to_string())?;
+    let bytes = serde_json::to_vec(&settings).map_err(|e| e.to_string())?;
+    file.write_all(&bytes).map_err(|e| e.to_string())?;
     file.flush().map_err(|e| e.to_string())?;
     file.persist(state.join("plugins.json"))
         .map_err(|e| e.to_string())?;

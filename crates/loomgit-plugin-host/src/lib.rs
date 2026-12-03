@@ -6,12 +6,7 @@ pub use catalog::{list, toggle};
 use regex::Regex;
 use sandbox::Sandbox;
 use serde_json::{json, Value};
-use std::{
-    cmp::Ordering,
-    collections::{BTreeMap, BTreeSet},
-    path::Path,
-    sync::OnceLock,
-};
+use std::{cmp::Ordering, collections::BTreeMap, path::Path, sync::OnceLock};
 
 type Result<T> = std::result::Result<T, String>;
 type Key = (String, String);
@@ -34,14 +29,15 @@ fn decode(bytes: &[u8]) -> Result<String> {
     if bytes.len() > sandbox::MEMORY / 4 {
         return Err("插件输入超出上限。".into());
     }
-    static ENCODING: OnceLock<regex::bytes::Regex> = OnceLock::new();
+    static ENCODING: OnceLock<Regex> = OnceLock::new();
     let declaration = ENCODING.get_or_init(|| {
-        regex::bytes::Regex::new(r#"(?i-u)^\s*<\?xml[^?>]*\bencoding\s*=\s*["']([a-z0-9_.-]+)["']"#)
-            .unwrap()
+        Regex::new(r#"(?i)^\s*<\?xml[^?>]*\bencoding\s*=\s*["']([a-z0-9_.-]+)["']"#).unwrap()
     });
+    let header = String::from_utf8_lossy(&bytes[..bytes.len().min(256)]);
     let declared = declaration
-        .captures(&bytes[..bytes.len().min(256)])
-        .and_then(|c| std::str::from_utf8(c.get(1)?.as_bytes()).ok());
+        .captures(&header)
+        .and_then(|c| c.get(1))
+        .map(|s| s.as_str());
     let encoding = loomgit_patch::encoding(bytes, declared)?;
     encoding
         .decode_without_bom_handling_and_without_replacement(bytes)
@@ -148,15 +144,11 @@ pub fn inspect_diff(
     let (raw_before, raw_after) = (decode(before)?, decode(after)?);
     let old = normalize(&plugin, path, &raw_before)?;
     let new = normalize(&plugin, path, &raw_after)?;
-    let mut keys = old
-        .keys()
-        .chain(new.keys())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>();
-    keys.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| natural(&a.1, &b.1)));
+    let mut keys = old.keys().chain(new.keys()).collect::<Vec<_>>();
+    keys.sort_unstable_by(|a, b| a.0.cmp(&b.0).then_with(|| natural(&a.1, &b.1)));
+    keys.dedup();
     let (mut norm_before, mut norm_after) = (String::new(), String::new());
-    let mut groups = BTreeMap::<&str, Vec<Value>>::new();
+    let mut groups = Vec::<(&str, Vec<Value>)>::new();
     for key in keys {
         let (a, b) = (old.get(key), new.get(key));
         for (values, text) in [(a, &mut norm_before), (b, &mut norm_after)] {
@@ -172,9 +164,13 @@ pub fn inspect_diff(
                 (_, None) => "removed",
                 _ => "modified",
             };
+            if groups.last().map(|g| g.0) != Some(key.0.as_str()) {
+                groups.push((&key.0, Vec::new()));
+            }
             groups
-                .entry(&key.0)
-                .or_default()
+                .last_mut()
+                .unwrap()
+                .1
                 .push(json!({"key":key.1,"kind":kind,
                 "old":a.map(|v|v.join("\n")), "new":b.map(|v|v.join("\n"))}));
         }

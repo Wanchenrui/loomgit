@@ -1,5 +1,23 @@
+#![no_std]
+
+extern crate alloc;
+use alloc::{
+    boxed::Box,
+    format,
+    string::{String, ToString},
+    vec,
+    vec::Vec,
+};
 use roxmltree::Node;
 use serde_json::Value;
+
+#[global_allocator]
+static ALLOCATOR: dlmalloc::GlobalDlmalloc = dlmalloc::GlobalDlmalloc;
+
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo<'_>) -> ! {
+    core::arch::wasm32::unreachable()
+}
 
 type Row = (String, String, String);
 
@@ -210,7 +228,7 @@ pub extern "C" fn alloc(len: u32) -> *mut u8 {
 
 #[no_mangle]
 pub unsafe extern "C" fn normalize_diff(ptr: *const u8, len: u32) -> u64 {
-    let input = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
+    let input = unsafe { core::slice::from_raw_parts(ptr, len as usize) };
     let value = match normalize(input) {
         Ok(rows) => serde_json::to_vec(&rows),
         Err(error) => serde_json::to_vec(&serde_json::json!({"error": error})),

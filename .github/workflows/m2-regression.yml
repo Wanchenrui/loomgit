@@ -98,6 +98,9 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $daemon = (Resolve-Path 'target/release/loomgit-daemon.exe').Path
           if ((Get-Item $daemon).Length -ge 8000000) { throw 'Windows daemon exceeds 8 MB' }
+          $copy = Join-Path $env:RUNNER_TEMP 'loomgit-daemon.exe'
+          python tests/measure-plugin-size.py $daemon $copy plugin-size-windows.json --windows
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "LOOMGIT_DAEMON=$daemon" >> $env:GITHUB_ENV
       - name: Run Rust regression tests
         if: ${{ !inputs.linux_package_only }}
@@ -143,6 +146,7 @@ jobs:
             offline-*.json
             forge.json
             diff-windows.json
+            plugin-size-windows.json
             target/release/loomgit-daemon.exe
       - name: Measure the Linux release under fetch
         if: runner.os == 'Linux' && !inputs.linux_package_only
@@ -166,3 +170,9 @@ jobs:
       - name: Enforce Linux daemon size
         if: runner.os == 'Linux'
         run: test "$(stat -c %s "$LOOMGIT_DAEMON")" -lt 8000000
+      - name: Enforce the linked plugin host size
+        shell: pwsh
+        run: |
+          $report = if ($IsWindows) { 'plugin-size-windows.json' } else { 'plugin-size.json' }
+          $added = (Get-Content -Raw $report | ConvertFrom-Json).incrementBytes
+          if ($added -le 0 -or $added -ge 500000) { throw "Plugin host adds $added bytes, limit is below 500000" }

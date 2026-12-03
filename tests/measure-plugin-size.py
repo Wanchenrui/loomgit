@@ -1,4 +1,4 @@
-"""Measure the linked plugin host against an otherwise identical musl daemon build."""
+"""Measure the linked plugin host against the same release configuration without plugins."""
 import argparse
 import difflib
 import hashlib
@@ -33,7 +33,11 @@ def main():
     parser.add_argument("daemon", type=Path)
     parser.add_argument("copy", type=Path)
     parser.add_argument("report", type=Path)
+    parser.add_argument("--windows", action="store_true", help="use the native Windows GNU release configuration")
     args = parser.parse_args()
+    target = "x86_64-pc-windows-gnu" if args.windows else "x86_64-unknown-linux-musl"
+    cargo_target = [] if args.windows else ["--target", target]
+    flags_key = "RUSTFLAGS" if args.windows else "CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS"
     shutil.copy2(args.daemon, args.copy)
     subprocess.run(["git", "diff", "--exit-code", "HEAD", "--", SOURCE], check=True)
     original = subprocess.check_output(["git", "show", f"HEAD:{SOURCE}"]).decode()
@@ -44,12 +48,12 @@ def main():
     try:
         subprocess.run(["git", "apply", "--check", "--reverse", "-"], input=diff, check=True)
         subprocess.run(["cargo", "build", "--release", "--locked", "-p", "loomgit-daemon",
-                        "--target", "x86_64-unknown-linux-musl"], check=True)
+                        *cargo_target], check=True)
         full = artifact(args.copy)
         baseline = artifact(args.daemon)
         report = {"source": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
                   "rustc": subprocess.check_output(["rustc", "--version"], text=True).strip(),
-                  "flags": os.environ["CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS"],
+                  "target": target, "flags": os.environ[flags_key],
                   "full": full, "withoutPluginHost": baseline,
                   "incrementBytes": full["bytes"] - baseline["bytes"]}
         args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -57,6 +61,7 @@ def main():
     finally:
         subprocess.run(["git", "apply", "--reverse", "-"], input=diff, check=True)
         subprocess.run(["git", "diff", "--exit-code", "HEAD", "--", SOURCE], check=True)
+        shutil.copy2(args.copy, args.daemon)
 
 
 if __name__ == "__main__":

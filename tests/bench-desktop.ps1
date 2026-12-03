@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory)] [string] $Executable,
     [string] $RepoPath = (Join-Path $PSScriptRoot '../app'),
     [ValidateRange(1,100)] [int] $Samples = 3,
+    [string] $Report,
     [ValidateSet('Native','Legacy','Idle','Browse','Invalid')] [string] $Mode = 'Native'
 )
 $ErrorActionPreference = 'Stop'
@@ -118,10 +119,18 @@ for ($i = 0; $i -lt $Samples; $i++) {
         if ($LASTEXITCODE) { throw 'WebView verification failed' }
         $page = $page | ConvertFrom-Json
         if ($Mode -eq 'Legacy') { $selector = $page.observedReactMs }
+    } catch {
+        Write-Warning "Sample $($i + 1) failed after $([int]$timer.Elapsed.TotalMilliseconds) ms. $($_.Exception.Message)"
+        throw
     } finally {
         $trace = $app.StandardError.ReadToEndAsync()
-        if (!$app.HasExited) { [void]$app.CloseMainWindow() }
-        if (!$app.WaitForExit(10000)) { throw "Test process $($app.Id) did not close" }
+        if (!$app.WaitForExit(3000)) {
+            $app.Refresh()
+            [void]$app.CloseMainWindow()
+            if (!$app.WaitForExit(15000)) {
+                throw "Test process $($app.Id) did not close. Selector $selector ms, page $($page | ConvertTo-Json -Compress)"
+            }
+        }
         $stages = $trace.GetAwaiter().GetResult() -split '\r?\n' | Where-Object { $_ -like 'loomgit.startup *' }
         $app.Dispose()
         $resolved = (Resolve-Path -LiteralPath $profile).Path
@@ -141,5 +150,9 @@ for ($i = 0; $i -lt $Samples; $i++) {
         }
     }
     $results += [ordered]@{ sample = $i + 1; processStartedMs = $spawnMs; selectorMs = $selector; page = $page; stages = @($stages) }
+    if ($Report) {
+        [ordered]@{ mode = $Mode; executable = $exe; requestedSamples = $Samples; results = $results } |
+            ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 -LiteralPath $Report
+    }
 }
 [ordered]@{ mode = $Mode; executable = $exe; results = $results } | ConvertTo-Json -Depth 5

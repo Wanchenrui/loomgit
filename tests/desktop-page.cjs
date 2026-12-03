@@ -82,7 +82,12 @@ async function benchmark() {
     console.log(JSON.stringify({ observedReactMs, navigationMs: sinceLaunch(0), domMs: sinceLaunch(navigation.dom),
       reactCommitMs: navigation.react == null ? null : sinceLaunch(navigation.react), repositoryVisibleMs,
       version: rpc.result.version, verifiedFile: file }))
-  } finally { ws.close() }
+  } finally {
+    if (mode !== 'Ready') {
+      await evaluate("setTimeout(() => window.__TAURI_INTERNALS__.invoke('plugin:window|close', {label:'main'}), 0); true").catch(() => {})
+    }
+    ws.close()
+  }
 }
 
 const timeout = setTimeout(() => { console.error('Desktop probe exceeded 50 seconds'); process.exit(1) }, 50000)

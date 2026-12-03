@@ -82,7 +82,11 @@ pub(super) fn head(repo: &gix::Repository, name: &str) -> Result<Entry> {
     tree_entry(repo, &tree, name)
 }
 
-pub(super) fn tree_entry(repo: &gix::Repository, tree: &gix::Tree<'_>, name: &str) -> Result<Entry> {
+pub(super) fn tree_entry(
+    repo: &gix::Repository,
+    tree: &gix::Tree<'_>,
+    name: &str,
+) -> Result<Entry> {
     match tree.lookup_entry_by_path(name).map_err(|e| e.to_string())? {
         Some(entry) => blob(repo, entry.object_id(), entry.mode().kind()),
         None => Ok(Entry::default()),

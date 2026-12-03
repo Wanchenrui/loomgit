@@ -1,0 +1,17 @@
+{
+  "command": [
+    "node",
+    "tests/history-m3.cjs",
+    "--query",
+    "D:\\a\\_temp\\loomgit-history",
+    "history.json"
+  ],
+  "exitCode": 0,
+  "loopbackEvents": 1,
+  "daemonSha256": "891275375627ba4d114a2745a97ff2f21394d20bd52c107f3808890ad5cd3cf2",
+  "tracedChildStarts": 58,
+  "daemonStarts": 2,
+  "controlLoopbackEvents": 1,
+  "externalEvents": 0,
+  "externalAddresses": []
+}
