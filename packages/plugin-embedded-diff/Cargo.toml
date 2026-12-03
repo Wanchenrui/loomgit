@@ -1,0 +1,21 @@
+[package]
+name = "loomgit-embedded-diff"
+version = "0.8.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+roxmltree = { version = "0.21", default-features = false, features = ["std"] }
+serde_json = "1"
+
+[workspace]
+
+[profile.release]
+opt-level = "z"
+strip = true
+panic = "abort"
+codegen-units = 1
+lto = true

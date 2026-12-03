@@ -14,6 +14,7 @@ const empty: Record<Section, [string, string]> = {
   history: ['尚无提交', '暂存文件并提交后，在这里查看提交历史。'],
   shelves: ['没有搁置或工作树记录', '这里列出当前仓库的搁置和关联工作树。'],
   recovery: ['尚无操作快照', '执行操作组合后，在这里检查保护引用与恢复记录。'],
+  collaboration: ['协同与插件', '选择评审与流水线或本地插件。'],
 }
 export function Canvas({repo, row, section, client, busy, write, baskets, onStage, onCommit, onRestore}: {
   repo: Snapshot; write:WriteAction; baskets:Basket[]; row?: Row; section: Section; client: WorkbenchClient; busy: boolean; onStage: () => void; onCommit: (commit: Commit) => void; onRestore: () => void

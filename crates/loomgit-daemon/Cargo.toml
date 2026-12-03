@@ -5,6 +5,8 @@ edition.workspace = true
 
 [dependencies]
 loomgit-core = { path = "../loomgit-core" }
+loomgit-plugin-host = { path = "../loomgit-plugin-host" }
+loomgit-forge = { path = "../loomgit-forge" }
 loomgit-protocol = { path = "../loomgit-protocol" }
 serde_json = "1"
 aes-gcm = "0.10"

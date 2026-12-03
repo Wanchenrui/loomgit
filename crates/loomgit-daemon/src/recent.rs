@@ -6,7 +6,7 @@ use std::{
     path::PathBuf,
 };
 
-fn directory() -> Result<PathBuf, String> {
+pub(crate) fn directory() -> Result<PathBuf, String> {
     if let Some(dir) = env::var_os("LOOMGIT_STATE_DIR") {
         return Ok(dir.into());
     }

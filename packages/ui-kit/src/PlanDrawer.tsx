@@ -1,8 +1,8 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react'
 import { MAX_PLAN_STEPS, operationPolicy, previewStep, stepRisk, validatePlan } from './plan.mjs'
 import type { OperationId, PlanStep } from './types'
-import { checkoutFor, type Basket, type Checkout, type Snapshot } from './types'
+import { checkoutFor, errorMessage, protectionDetail, type ProtectionCheck, type WorkbenchClient, type Basket, type Checkout, type Snapshot } from './types'
 
 const Sandbox = lazy(() => import('./Sandbox'))
 const labels: Record<OperationId, string> = {
@@ -20,7 +20,7 @@ function step(operation: OperationId): PlanStep {
 export type PlanMode = 'compose' | 'commit' | 'publish'
 export interface PlanInput { title: string; steps: PlanStep[]; confirmations: {rewrite: boolean; destructive: boolean}; expected: Checkout }
 
-export function PlanDrawer({repo, mode, busy, baskets, progress, onRun, onClose}: {repo: Snapshot; baskets:Basket[]; progress:string[]; mode: PlanMode; busy: boolean; onRun: (plan: PlanInput) => void; onClose: () => void}) {
+export function PlanDrawer({repo, client, mode, busy, baskets, progress, onRun, onClose}: {repo: Snapshot; client: WorkbenchClient; baskets:Basket[]; progress:string[]; mode: PlanMode; busy: boolean; onRun: (plan: PlanInput) => void; onClose: () => void}) {
   const [steps, setSteps] = useState<PlanStep[]>(() => mode === 'publish' ? [
     {...step('pull'), params: {skipWithoutUpstream: true}}, step('push')
   ] : [step(mode === 'commit' ? 'commit' : 'fetch')])
@@ -43,9 +43,15 @@ export function PlanDrawer({repo, mode, busy, baskets, progress, onRun, onClose}
   const invalid = validatePlan(steps)
   let currentBranch = repo.currentBranch
   let upstream = repo.upstream
+  const targets = new Map<string, {branch: string; remote: string}>()
   const commands = steps.map((s) => {
     const remote = String(s.params?.remote || (upstream?.remote !== '.' && upstream?.remote) || repo.defaultRemote || '')
     const tracked = upstream?.remote === remote ? upstream : undefined
+    if (s.operation === 'push' || s.operation === 'merge') {
+      const branch = s.operation === 'push' && tracked ? tracked.ref.replace(/^refs\/heads\//, '') : currentBranch
+      const url = repo.remotes.find(item => item.name === remote)?.url || ''
+      if (/^(https?:\/\/|ssh:\/\/|(?:[^@/\\]+@)?[\w.-]+:(?![\\/]))/i.test(url)) targets.set(remote + ':' + branch, {remote, branch})
+    }
     const command = previewStep(s, { remote, pushRef: tracked?.ref || 'refs/heads/' + currentBranch, pullRef: upstream?.ref, lease: tracked?.head, setUpstream: !upstream })
     if (s.operation === 'switch' || s.operation === 'branch') {
       currentBranch = String(s.params?.branch ?? '')
@@ -53,6 +59,28 @@ export function PlanDrawer({repo, mode, busy, baskets, progress, onRun, onClose}
     }
     return command
   })
+  const targetKey = JSON.stringify([...targets.values()])
+  const [protection, setProtection] = useState<{key: string; messages: string[]; denied: boolean}>()
+  useEffect(() => {
+    if (targetKey === '[]') return
+    let active = true
+    const timer = setTimeout(async () => {
+      const messages: string[] = []
+      let denied = false
+      for (const target of JSON.parse(targetKey) as {remote: string; branch: string}[]) {
+        try {
+          const data = await client.request<{allowed: boolean; checks: ProtectionCheck[]; tlsVerifyDisabled: boolean}>('forge.preflight', {repoPath: repo.path, ...target})
+          denied ||= !data.allowed
+          messages.push(target.branch + (data.allowed ? '：预检通过' : '：分支保护阻止此操作'))
+          for (const check of data.checks) messages.push(check.name + '：' + protectionDetail(check))
+          if (data.tlsVerifyDisabled) messages.push('当前远端已关闭 TLS 证书校验')
+        } catch (e) { messages.push(target.branch + '：无法读取保护规则。' + errorMessage(e)) }
+      }
+      if (active) setProtection({key: targetKey, messages, denied})
+    }, 220)
+    return () => { active = false; clearTimeout(timer) }
+  }, [client, repo.path, targetKey])
+  const protectionPending = targetKey !== '[]' && protection?.key !== targetKey
   return <aside className="lg-drawer" aria-label={title}>
     <header><h2>{title}</h2><button type="button" aria-label="关闭抽屉" onClick={onClose}><X/></button></header>
     <div className="lg-drawer-body">
@@ -87,10 +115,12 @@ export function PlanDrawer({repo, mode, busy, baskets, progress, onRun, onClose}
       {repo.head && <button className="lg-disclosure" onClick={() => setShowPreview(!showPreview)} aria-expanded={showPreview || danger}>查看当前拓扑</button>}
       {(danger || showPreview) && repo.head && <Suspense fallback={<p>正在加载提交拓扑…</p>}><Sandbox repo={repo} step={firstDanger}/></Suspense>}
       {danger && <label className="lg-check lg-warning"><input type="checkbox" checked={confirmed} disabled={busy} onChange={(e) => setConfirmed(e.target.checked)}/>我已核对目标、提交和上述命令</label>}
+      {targetKey !== '[]' && <section className="lg-protection" aria-label="分支保护预检" aria-live="polite"><h3>分支保护预检</h3>
+        {protectionPending ? <p className="lg-note">正在核对远端规则…</p> : protection?.messages.map((message, i) => <p key={i}>{message}</p>)}</section>}
       {progress.length > 0 && <pre className="lg-raw" role="log" aria-label="Git Hooks 输出">{progress.join('\n')}</pre>}
       {mode === 'publish' && <p className="lg-note">已有上游时先快进拉取，再将当前分支推送到远端。</p>}
     </div>
-    <footer>{invalid && <p>{invalid}</p>}<button className="lg-primary" disabled={busy || Boolean(invalid) || (danger && !confirmed)}
+    <footer>{invalid && <p>{invalid}</p>}<button className="lg-primary" disabled={busy || Boolean(invalid) || (danger && !confirmed) || protectionPending || (targetKey !== '[]' && protection?.denied)}
       onClick={() => onRun({title, steps: steps.map((s, i) => ({...s, command: commands[i]})), confirmations: {rewrite: confirmed, destructive: confirmed}, expected: checkoutFor(repo)})}>执行{title}</button></footer>
   </aside>
 }

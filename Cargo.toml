@@ -1,14 +1,14 @@
 [workspace]
-members = ["crates/loomgit-protocol", "crates/loomgit-patch", "crates/loomgit-core", "crates/loomgit-daemon", "apps/desktop-tauri/src-tauri"]
-default-members = ["crates/loomgit-patch", "crates/loomgit-core", "crates/loomgit-protocol", "crates/loomgit-daemon"]
+members = ["crates/loomgit-protocol", "crates/loomgit-patch", "crates/loomgit-core", "crates/loomgit-plugin-host", "crates/loomgit-forge", "crates/loomgit-daemon", "apps/desktop-tauri/src-tauri"]
+default-members = ["crates/loomgit-patch", "crates/loomgit-core", "crates/loomgit-protocol", "crates/loomgit-plugin-host", "crates/loomgit-forge", "crates/loomgit-daemon"]
 resolver = "2"
 
 [workspace.package]
-version = "0.6.1"
+version = "0.8.0"
 edition = "2021"
 
 [profile.release]
-opt-level = "s"
-lto = "thin"
+opt-level = "z"
+lto = "fat"
 strip = true
 codegen-units = 1

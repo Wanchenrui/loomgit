@@ -32,7 +32,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq musl-tools
+          sudo apt-get install -y -qq musl-tools strace
           rustup target add x86_64-unknown-linux-musl
       - name: Build the Linux release daemon
         if: runner.os == 'Linux'
@@ -55,6 +55,15 @@ jobs:
           name: loomgit-linux-x64
           retention-days: 1
           path: target/x86_64-unknown-linux-musl/release/loomgit-daemon
+      - name: Select the Windows GNU linker
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+          rustup default stable-x86_64-pc-windows-gnu
+          $linker = Join-Path (rustc --print sysroot) 'lib/rustlib/x86_64-pc-windows-gnu/bin/rust-lld.exe'
+          'C:\msys64\mingw64\bin' >> $env:GITHUB_PATH
+          "RUSTFLAGS=-C link-self-contained=yes -C linker-flavor=ld.lld -C linker=$linker" >> $env:GITHUB_ENV
       - name: Build the Windows release daemon
         if: runner.os == 'Windows'
         shell: pwsh
@@ -70,9 +79,17 @@ jobs:
       - name: Run original Electron and plan tests
         if: ${{ !inputs.linux_package_only }}
         run: node --test app/tests/git-workbench.test.cjs app/tests/updates.test.cjs tests/plan-m2.test.mjs
-      - name: Replay M1, M2 and M3 via the release daemon
+      - name: Replay M1 through M4 via the release daemon
         if: ${{ !inputs.linux_package_only }}
-        run: node tests/run-native.cjs
+        shell: pwsh
+        run: |
+          if ($IsLinux) { python3 tests/verify-offline.py offline-native.json node tests/run-native.cjs }
+          else { node tests/run-native.cjs }
+          exit $LASTEXITCODE
+      - name: Exercise self-signed GitHub and GitLab HTTPS
+        if: ${{ !inputs.linux_package_only }}
+        shell: pwsh
+        run: python tests/forge-m4.py --daemon $env:LOOMGIT_DAEMON --output forge.json
       - name: Verify 100,055-commit history and Smartlog
         if: ${{ !inputs.linux_package_only }}
         shell: pwsh
@@ -82,7 +99,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cargo test --locked -p loomgit-core --lib first_page_phases -- --ignored
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node tests/history-m3.cjs --query $env:LOOMGIT_HISTORY_FIXTURE history.json
+          if ($IsLinux) { python3 tests/verify-offline.py offline-history.json node tests/history-m3.cjs --query $env:LOOMGIT_HISTORY_FIXTURE history.json }
+          else { node tests/history-m3.cjs --query $env:LOOMGIT_HISTORY_FIXTURE history.json }
           exit $LASTEXITCODE
       - name: Measure the Linux release under fetch
         if: runner.os == 'Linux' && !inputs.linux_package_only
@@ -100,3 +118,5 @@ jobs:
           path: |
             history.json
             diff-*.json
+            forge.json
+            offline-*.json

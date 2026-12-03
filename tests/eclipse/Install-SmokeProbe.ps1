@@ -8,7 +8,7 @@ $clone = (Resolve-Path -LiteralPath $Install).Path
 $buildRoot = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'LoomGitBuild')) + '\'
 if (!$clone.StartsWith($buildRoot,[StringComparison]::OrdinalIgnoreCase)) { throw 'Use the disposable copy of the vendor product.' }
 # A provisioned private clone can be reused without another p2 transaction.
-$installedProbe = Join-Path $clone 'plugins\com.loomgit.eclipse.smoke_0.6.1.jar'
+$installedProbe = Join-Path $clone 'plugins\com.loomgit.eclipse.smoke_0.8.0.jar'
 $bundles = Join-Path $clone 'configuration\org.eclipse.equinox.simpleconfigurator\bundles.info'
 if ((Test-Path -LiteralPath $installedProbe) -and (Select-String -LiteralPath $bundles -Pattern '^com\.loomgit\.eclipse\.smoke,' -Quiet)) {
     Copy-Item -LiteralPath $ProbeJar -Destination $installedProbe -Force

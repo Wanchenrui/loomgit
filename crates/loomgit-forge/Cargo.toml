@@ -1,0 +1,19 @@
+[package]
+name = "loomgit-forge"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+loomgit-core = { path = "../loomgit-core" }
+loomgit-patch = { path = "../loomgit-patch" }
+regex = "1"
+serde_json = "1"
+tempfile = "3"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_Foundation"] }
+
+[target.'cfg(not(windows))'.dependencies]
+aes-gcm = "0.10"
+getrandom = "0.3"
+fs2 = "0.4"

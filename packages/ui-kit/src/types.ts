@@ -1,3 +1,14 @@
+export interface ProtectionCheck {name: string; ok: boolean; detail: unknown}
+export function protectionDetail(check: ProtectionCheck) {
+  const value = check.detail
+  const result = check.ok ? '通过' : '未满足'
+  if (value === null || typeof value === 'boolean' || value === undefined) return result
+  if (typeof value !== 'object') return result + ' / ' + String(value)
+  if ('remaining' in value) return result + ' / 还需 ' + value.remaining + ' 人审批'
+  if ('requiresRequest' in value && value.requiresRequest) return result + ' / 须通过评审请求合并'
+  if ('branch' in value) return result + ' / ' + value.branch
+  return result
+}
 export interface WorkbenchClient {
   subscribe?(listener: (method: string, params: Record<string, unknown>) => void): () => void
   request<T>(method: string, params: Record<string, unknown>): Promise<T>
@@ -9,7 +20,7 @@ export interface WorkbenchProps {
   initialPath?: string
 }
 
-export type Section = 'changes' | 'branches' | 'history' | 'shelves' | 'recovery'
+export type Section = 'changes' | 'branches' | 'history' | 'shelves' | 'recovery' | 'collaboration'
 export interface Checkout {
   head: string
   currentBranch: string
@@ -50,7 +61,12 @@ export interface Basket {id: string; name: string; locked: boolean}
 export interface Ledger {baskets: Basket[]; assignments: Record<string,{basket:string; hunks:Record<string,string>}>}
 export type WriteAction = (method: string, params: Record<string, unknown>, label:string) => Promise<boolean>
 export interface TrashEntry {id:string; path:string; createdAt:string; encoding:string}
-export interface DiffResult { encoding?:string; hasBom?:boolean; eol?:string; fileSha?:string; hunks?:Hunk[]; ok?: boolean; text?: string; message?: string; truncated?: boolean }
+export interface StructuredDiff {
+  pluginId: string
+  groups: {name: string; changes: {key: string; kind: 'added' | 'modified' | 'removed'; old: string | null; new: string | null}[]}[]
+  normalizedBefore: string; normalizedAfter: string; rawBefore: string; rawAfter: string
+}
+export interface DiffResult { structured?: StructuredDiff; structuredError?: string; encoding?:string; hasBom?:boolean; eol?:string; fileSha?:string; hunks?:Hunk[]; ok?: boolean; text?: string; message?: string; truncated?: boolean }
 export interface Execution { ok: boolean; message: string; snapshot?: Snapshot; warning?: string }
 export type OperationId = 'fetch' | 'pull' | 'push' | 'commit' | 'branch' | 'switch' | 'merge' | 'rebase'
   | 'cherry-pick' | 'stash' | 'stash-pop' | 'reset-soft' | 'reset-hard' | 'revert' | 'recovery' | 'reflog'

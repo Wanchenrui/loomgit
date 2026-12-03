@@ -1,0 +1,40 @@
+.lg-forge { min-width: 0; margin-inline: auto; max-width: 1120px; }
+.lg-forge fieldset { min-inline-size: 0; }
+.lg-forge-actions { margin: 0; border: 0; padding: 0; }
+.lg-forge-origin { padding-bottom: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.lg-forge-toolbar, .lg-job, .lg-thread header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.lg-forge-toolbar h3 { margin-right: auto; }
+.lg-forge-block, .lg-plugin { padding: 12px 0; border: 0; border-top: 1px solid var(--line); }
+.lg-forge details > summary { cursor: pointer; padding-block: 5px; font-weight: 600; overflow-wrap: anywhere; }
+.lg-forge .lg-forge-block[open] > summary { margin-bottom: 8px; }
+.lg-forge form { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 12px; margin: 10px 0; }
+.lg-forge form > label:not(.lg-check) { display: grid; gap: 4px; flex: 1 1 170px; min-width: 0; color: var(--muted); }
+.lg-forge .lg-forge-draft { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
+.lg-forge-draft .full { grid-column: 1 / -1; }
+.lg-forge textarea { font: inherit; min-width: 0; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; resize: vertical; }
+.lg-forge textarea:focus-visible { outline: 2px solid var(--accent); }
+.lg-forge input, .lg-forge select { max-width: 100%; }
+.lg-forge-requests { padding: 8px 0; }
+.lg-forge-requests button { width: 100%; text-align: left; justify-content: start; border: 0; border-bottom: 1px solid var(--line); background: transparent; }
+.lg-forge-requests button[aria-pressed=true] { background: var(--active); }
+.lg-forge-requests strong { min-width: 0; overflow-wrap: anywhere; }
+.lg-forge-requests small:last-child { margin-left: auto; }
+.lg-review > header { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.lg-review > header h3 { font-size: 18px; }
+.lg-review-body, .lg-thread p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.lg-review-body { margin-top: 8px; }
+.lg-forge code, .lg-plugin legend { overflow-wrap: anywhere; }
+.lg-review-patch { max-height: 52vh; overflow: auto; margin-block: 6px; background: var(--panel); font-size: 12px; }
+.lg-review-patch > div { display: grid; grid-template-columns: 84px 1fr; min-width: max-content; min-height: 19px; }
+.lg-review-patch button { font: inherit; padding: 0; display: grid; grid-template-columns: 1fr 1fr; border: 0; border-radius: 0; }
+.lg-review-patch code { padding-inline: 8px; white-space: pre; }
+.lg-review-patch [data-kind="+"] { color: var(--vscode-gitDecoration-addedResourceForeground,var(--loomgit-accent,#b3edab)); }
+.lg-review-patch [data-kind="-"] { color: var(--vscode-gitDecoration-deletedResourceForeground,var(--loomgit-deleted,#f5a69c)); }
+.lg-thread, .lg-pipeline { padding: 8px 0; border-top: 1px solid var(--line); }
+.lg-thread header small, .lg-job > code { margin-right: auto; }
+.lg-pipeline h4 { padding-top: 8px; color: var(--muted); }
+.lg-job { padding: 6px 0; }
+.lg-plugin { margin: 12px 0; }
+.lg-plugin legend { font-weight: 650; padding-right: 10px; }
+.lg-plugin .lg-details { margin-block: 6px; }
+.lg-plugin .lg-check { margin-right: 14px; }

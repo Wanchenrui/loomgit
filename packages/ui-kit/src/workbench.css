@@ -75,6 +75,16 @@
 .lg-context { font-size: 12px; margin-bottom: 6px; }
 .lg-diff { min-width: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .lg-diff-tools { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 8px 12px; background: var(--panel); }
+.lg-diff-tools { flex-wrap: wrap; gap: 6px; }
+.lg-semantic { overflow: auto; }
+.lg-semantic section { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.lg-semantic table { margin-top: 6px; width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+.lg-semantic th, .lg-semantic td { border-top: 1px solid var(--line); padding: 6px 8px; vertical-align: top; overflow-wrap: anywhere; }
+.lg-semantic thead th { color: var(--muted); }
+.lg-semantic tbody th { font-weight: 500; }
+.lg-semantic .lg-note { padding: 12px; }
+.lg-protection { padding-block: 12px; border-top: 1px solid var(--line); }
+.loomgit .lg-branch-review { margin: 2px 8px 5px; padding: 2px 6px; color: var(--accent); font-size: 12px; }
 .lg-diff-tools strong { font-size: 13px; }
 .lg-toggle { display: flex; gap: 4px; }
 .loomgit .lg-toggle button { border-color: transparent; background: transparent; font-size: 12px; }

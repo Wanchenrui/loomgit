@@ -1,0 +1,6 @@
+id = "loomgit.embedded-diff"
+name = "嵌入式工程语义对比"
+version = "0.8.0"
+capabilities = ["diff.structured"]
+patterns = ["*.ioc", "*.scfg", ".cproject", ".project", "*.uvprojx"]
+wasm = "embedded-diff.wasm"

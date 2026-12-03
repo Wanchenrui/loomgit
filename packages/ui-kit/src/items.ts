@@ -6,6 +6,7 @@ export const sections: { id: Section; title: string; empty: string }[] = [
   {id: 'history', title: '提交历史', empty: '尚无提交'},
   {id: 'shelves', title: '搁置与工作树', empty: '没有搁置或工作树记录'},
   {id: 'recovery', title: '恢复记录', empty: '尚无操作快照'},
+  {id: 'collaboration', title: '协同与插件', empty: '尚无协同项目'},
 ]
 
 type Target =
@@ -19,6 +20,7 @@ type Target =
   | { kind: 'record'; record: Recovery }
   | { kind: 'trash'; entry: TrashEntry }
   | { kind: 'reflog'; entry: ReflogEntry }
+  | { kind: 'forge' | 'plugins' }
 
 export interface Row { key: string; label: string; group: string; detail?: string; mark?: string; target: Target }
 
@@ -48,6 +50,10 @@ export function sectionRows(repo: Snapshot, records: Recovery[], reflog: ReflogE
       ...repo.stashes.map((stash): Row => ({key: stash.selector, label: stash.message, detail: stash.selector, group: '搁置', target: {kind: 'stash', stash}})),
       ...repo.worktrees.map((tree): Row => ({key: tree.path, label: tree.branch?.replace(/^refs\/heads\//, '') || '分离的 HEAD', detail: tree.path, group: '工作树', target: {kind: 'tree', tree}})),
       ...([['submodule','子模块'],['tag','标签'],['lfs','LFS 文件与锁']] as const).map(([asset,label]): Row => ({key:asset,label,group:'仓库资产',target:{kind:'asset',asset}})),
+    ],
+    collaboration: [
+      {key: 'forge', label: '评审与流水线', group: '远端协同', target: {kind: 'forge'}},
+      {key: 'plugins', label: '插件管理', group: '本地扩展', target: {kind: 'plugins'}},
     ],
     recovery: [
       ...trash.map((entry):Row=>({key:'trash:'+entry.id,label:entry.path,detail:entry.createdAt,group:'防误删回收站',target:{kind:'trash',entry}})),

@@ -250,6 +250,7 @@ public final class Probe implements IStartup {
         until("open linked worktree button", () -> js("return !!(" + openButton + ")"));
         long started = System.nanoTime();
         long[] windowMs = {0};
+        IWorkbenchWindow[] linkedWindow = new IWorkbenchWindow[1];
         js("(" + openButton + ").click();return true");
         until("host.openWorktree opened a native window for the linked checkout", () -> ui(() -> {
             for (IWorkbenchWindow opened : PlatformUI.getWorkbench().getWorkbenchWindows()) {
@@ -257,15 +258,30 @@ public final class Probe implements IStartup {
                 Path input = opened.getActivePage().getInput().getAdapter(Path.class);
                 if (input != null && opened.getShell().isVisible() && Files.isSameFile(input,linked)) {
                     windowMs[0] = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
-                    opened.close();
-                    window.getShell().forceActive();
-                    browser.getShell().forceActive();
+                    linkedWindow[0] = opened;
                     return true;
                 }
             }
             return false;
         }));
         check("openWorktreeVisibleMs=" + windowMs[0], windowMs[0] < 2000);
+        until("Linked workbench opened its repository", () -> ui(() -> {
+            Browser child = find(linkedWindow[0].getShell());
+            if (child == null) return false;
+            return Boolean.TRUE.equals(child.evaluate("return document.querySelector('.lg-repo-label')?.title.replaceAll('\\\\','/').toLowerCase()==='"+location.toLowerCase(java.util.Locale.ROOT)+"'"));
+        }));
+        ui(() -> {
+            linkedWindow[0].close();
+            window.getShell().forceActive();
+            browser.getShell().forceActive();
+            return null;
+        });
+        until("worktree removal control ready", () -> js("const s=[...document.querySelectorAll('.lg-assets summary')].find(x=>x.textContent==='移除工作树');if(!s)return false;s.click();return true"));
+        check("Submitted worktree.remove once", js("const b=[...document.querySelectorAll('.lg-assets button')].find(x=>x.textContent.startsWith('确认移除 '));if(!b||b.disabled)return false;b.click();return true"));
+        until("Opened worktree removed on first attempt", () -> {
+            if (js("return !!document.querySelector('.lg-alert')")) throw new AssertionError("worktree.remove returned an error");
+            return Files.notExists(linked) && !git("worktree","list","--porcelain").contains("linked-worktree");
+        });
         check("Original Debug/main.o bytes and mtime preserved",
             java.util.Arrays.equals(objectBytes, Files.readAllBytes(object)) && compiled.equals(Files.getLastModifiedTime(object)));
         Shell overlay = ui(() -> browser.getShell());

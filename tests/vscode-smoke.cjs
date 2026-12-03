@@ -153,6 +153,13 @@ async function run() {
     assert.equal(execFileSync('git',['-C',newPath,'rev-parse','HEAD'],{encoding:'utf8',windowsHide:true}),git('rev-parse','HEAD'))
     await next.close()
     await page.bringToFront()
+    await work.locator('.lg-assets summary').filter({hasText:'移除工作树'}).click()
+    await work.getByRole('button',{name:/^确认移除 /}).click()
+    await timed(async () => {
+      const alert = await work.locator('.lg-alert').count()
+      if (alert) throw Error(await work.locator('.lg-alert').first().innerText())
+      return !fs.existsSync(newPath) && !git('worktree','list','--porcelain').includes('worktree-ui')
+    }, 'single worktree.remove after closing the linked window')
     let cli
     if(process.argv.includes('--compare-host')){
       const existing=path.join(scratch,'worktree-cli')
@@ -173,7 +180,7 @@ async function run() {
       await page.bringToFront()
     }
     if(process.argv.includes('--worktrees-only')) {
-      console.log(JSON.stringify({mode,installed:true,worktreeAddMs,openWorktreeVisibleMs:electronShownMs,nativeWindowMs,electronCreatedMs,electronShownMs,openWorktreeMs,cachePreserved:true,cli}));return
+      console.log(JSON.stringify({mode,installed:true,worktreeAddMs,openWorktreeVisibleMs:electronShownMs,nativeWindowMs,electronCreatedMs,electronShownMs,openWorktreeMs,cachePreserved:true,removedOnFirstAttempt:true,cli}));return
     }
     await work.locator('[data-section=changes]').click()
     const line = root.locator('.lg-code-line.add').filter({hasText:'selected line'})
@@ -211,7 +218,7 @@ async function run() {
         if (frame !== work && await frame.locator('.lg-repo-label').getAttribute('title',{timeout:300}).then(p=>p?.toLowerCase() === repo.toLowerCase()).catch(()=>false)) return frame
       }
     }, 'docked SCM workbench')
-    console.log(JSON.stringify({mode,installed:true,scmView:true,worktreeAddMs,openWorktreeVisibleMs:electronShownMs,nativeWindowMs,electronCreatedMs,electronShownMs,openWorktreeMs,cachePreserved:true,shortcut:'Alt+G',handshake:true,staged:1,multilineCommit:true,externalRefresh:true,focusRestored:selection,cli,version:call('--version').split(/\s+/)[0]}))
+    console.log(JSON.stringify({mode,installed:true,scmView:true,worktreeAddMs,openWorktreeVisibleMs:electronShownMs,nativeWindowMs,electronCreatedMs,electronShownMs,openWorktreeMs,cachePreserved:true,removedOnFirstAttempt:true,shortcut:'Alt+G',handshake:true,staged:1,multilineCommit:true,externalRefresh:true,focusRestored:selection,cli,version:call('--version').split(/\s+/)[0]}))
   } catch(e) {
     console.error('VS Code acceptance failed:',e)
     for (const f of page?.frames() || []) {

@@ -326,6 +326,24 @@ fn options(req: &Value) -> Result<(usize, bool)> {
 }
 
 impl Repository {
+    pub fn structured_diff_bytes(&self, kind: &str, path: &str) -> Result<(Vec<u8>, Vec<u8>)> {
+        let native = self.native(false)?;
+        let index = io::index(&native, path)?;
+        match kind {
+            "staged" => Ok((io::head(&native, path)?.bytes, index.bytes)),
+            "combined" | "worktree" => {
+                let work = io::working(self, path, index.mode.as_deref())?;
+                let before = if kind == "combined" {
+                    io::head(&native, path)?
+                } else {
+                    index
+                };
+                Ok((before.bytes, work.bytes))
+            }
+            _ => Err("不支持此语义差异范围。".into()),
+        }
+    }
+
     pub(crate) fn interactive_diff(&self, req: &Value) -> Result<Value> {
         let (context, ignore) = options(req)?;
         let path = req["path"].as_str().ok_or("请选择文件。")?;
@@ -375,6 +393,81 @@ impl Repository {
                 .collect();
         }
         self.store_entry(file.result(&selected, false, false)?)
+    }
+
+    /// Apply an inline review to the exact reviewed worktree image. Git owns the
+    /// final byte replacement so protected files use the same path as discard.
+    pub fn apply_review_suggestion(
+        &self,
+        path: &str,
+        sha: &str,
+        start: usize,
+        end: usize,
+        suggestion: &str,
+    ) -> Result<Value> {
+        if self.git(&["rev-parse", "--verify", "HEAD"])?.trim() != sha {
+            return Err("检出的提交与评审位置不一致。".into());
+        }
+        let file = FilePatch::load(self, path, "worktree", 0, false)?;
+        if file.format.binary
+            || file.format.custom
+            || file.old.mode.is_none()
+            || file.old.bytes != file.new.bytes
+        {
+            return Err("评审文件在本地已变化或使用自定义转换。".into());
+        }
+        let mode = file.work.mode.as_deref().ok_or("评审文件不存在。")?;
+        let rows = lines(&file.work.bytes);
+        if start == 0 || end < start || end > rows.len() || suggestion.contains('\0') {
+            return Err("建议代码范围无效。".into());
+        }
+        let line_end = |row: &[u8]| {
+            if row.ends_with(b"\r\n") {
+                "\r\n"
+            } else if row.ends_with(b"\n") {
+                "\n"
+            } else {
+                ""
+            }
+        };
+        let separator = rows[start - 1..end]
+            .iter()
+            .map(|row| line_end(row))
+            .find(|s| !s.is_empty())
+            .or_else(|| {
+                rows.iter()
+                    .rev()
+                    .map(|row| line_end(row))
+                    .find(|s| !s.is_empty())
+            })
+            .unwrap_or("\n");
+        let mut output = Vec::with_capacity(file.work.bytes.len());
+        if file.work.bytes.starts_with(BOM) {
+            output.extend_from_slice(BOM);
+        }
+        for row in &rows[..start - 1] {
+            output.extend_from_slice(row);
+        }
+        if !suggestion.is_empty() {
+            let replacement = suggestion.replace("\r\n", "\n").replace('\n', separator);
+            let (bytes, _, invalid) = file.format.codec.encode(&replacement);
+            if invalid {
+                return Err("建议包含当前文件编码不能表示的字符。".into());
+            }
+            output.extend_from_slice(&bytes);
+            output.extend_from_slice(line_end(rows[end - 1]).as_bytes());
+        }
+        for row in &rows[end..] {
+            output.extend_from_slice(row);
+        }
+        self.trash_save(path, &file.work.bytes, Some(mode), file.label())?;
+        crate::trash::replace(
+            self,
+            path,
+            Some((mode, &file.work.bytes)),
+            Some((mode, &output)),
+        )?;
+        Ok(json!({"path":path,"encoding":file.label(),"sha256":sha256(&output)}))
     }
 
     pub fn apply_patch(&self, req: &Value) -> Result<Value> {

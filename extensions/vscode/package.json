@@ -2,7 +2,7 @@
   "name": "@loomgit/vscode",
   "displayName": "LoomGit 织仓",
   "description": "多编码行级暂存与分篮子提交工作台",
-  "version": "0.6.1",
+  "version": "0.8.0",
   "publisher": "loomgit",
   "engines": {
     "vscode": "^1.85.0"

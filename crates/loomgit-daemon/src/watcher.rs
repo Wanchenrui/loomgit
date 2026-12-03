@@ -101,7 +101,21 @@ impl Roots {
     }
 }
 
-pub(crate) fn watch(repo: &Repository, client: NotifyClient) -> Result<RecommendedWatcher, String> {
+pub(crate) struct Session {
+    watcher: RecommendedWatcher,
+    worker: thread::JoinHandle<()>,
+}
+
+impl Session {
+    pub fn close(self) {
+        // On Windows notify queues cancellation. Its last callback sender is
+        // dropped after the outstanding directory reads have completed.
+        drop(self.watcher);
+        let _ = self.worker.join();
+    }
+}
+
+pub(crate) fn watch(repo: &Repository, client: NotifyClient) -> Result<Session, String> {
     let roots = Roots {
         cwd: repo.cwd.clone(),
         git: repo.git_dir.clone(),
@@ -126,7 +140,7 @@ pub(crate) fn watch(repo: &Repository, client: NotifyClient) -> Result<Recommend
             .map_err(|e| e.to_string())?;
     }
     let repo = repo.clone();
-    thread::spawn(move || {
+    let worker = thread::spawn(move || {
         let mut ignores = None;
         while let Ok(first) = input.recv() {
             let mut scopes = BTreeSet::new();
@@ -148,5 +162,5 @@ pub(crate) fn watch(repo: &Repository, client: NotifyClient) -> Result<Recommend
             );
         }
     });
-    Ok(watcher)
+    Ok(Session { watcher, worker })
 }

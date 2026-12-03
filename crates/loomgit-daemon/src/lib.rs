@@ -18,7 +18,8 @@ pub type NotifyClient = Arc<dyn Fn(Value) + Send + Sync>;
 #[derive(Default)]
 pub struct Service {
     repositories: RwLock<HashMap<String, Arc<Repository>>>,
-    watchers: Mutex<HashMap<PathBuf, notify::RecommendedWatcher>>,
+    watchers: Mutex<HashMap<PathBuf, watcher::Session>>,
+    worktree_lifecycle: RwLock<()>,
     client: Option<NotifyClient>,
     prompts: Arc<askpass::Prompts>,
 }
@@ -33,6 +34,32 @@ const METHODS: &[&str] = &[
     "auth.reply",
     "repository.snapshot",
     "repository.diff",
+    "plugin.list",
+    "plugin.toggle",
+    "plugin.inspectDiff",
+    "plugin.recipe",
+    "forge.status",
+    "forge.configureHost",
+    "forge.authStart",
+    "forge.authPoll",
+    "forge.authSave",
+    "forge.authLogout",
+    "forge.listRequests",
+    "forge.inspectRequest",
+    "forge.createRequest",
+    "forge.syncStack",
+    "forge.comment",
+    "forge.review",
+    "forge.resolveThread",
+    "forge.applySuggestion",
+    "forge.checkoutRequest",
+    "forge.mergeRequest",
+    "forge.preflight",
+    "forge.pipelines",
+    "forge.runJob",
+    "forge.retryJob",
+    "forge.jobLog",
+    "forge.pluginRequest",
     "repository.changeIndex",
     "repository.applyPatch",
     "changelist.list",
@@ -102,6 +129,22 @@ pub fn mutates(frame: &Value) -> bool {
                 "repository.clone"
                     | "repository.changeIndex"
                     | "repository.applyPatch"
+                    | "plugin.toggle"
+                    | "forge.authSave"
+                    | "forge.authPoll"
+                    | "forge.authLogout"
+                    | "forge.configureHost"
+                    | "forge.createRequest"
+                    | "forge.syncStack"
+                    | "forge.comment"
+                    | "forge.review"
+                    | "forge.resolveThread"
+                    | "forge.applySuggestion"
+                    | "forge.checkoutRequest"
+                    | "forge.mergeRequest"
+                    | "forge.runJob"
+                    | "forge.retryJob"
+                    | "forge.pluginRequest"
                     | "changelist.save"
                     | "changelist.assign"
                     | "changelist.stage"
@@ -186,8 +229,50 @@ impl Service {
         Ok(snapshot)
     }
 
+    fn structured_diff(&self, repo: &Repository, request: &Value) -> Result<Option<Value>, String> {
+        let (Some(kind @ ("worktree" | "staged" | "combined")), Some(path)) =
+            (request["kind"].as_str(), request["path"].as_str())
+        else {
+            return Ok(None);
+        };
+        let state = recent::directory()?;
+        if !loomgit_plugin_host::matches_path(&state, &repo.cwd, path)? {
+            return Ok(None);
+        }
+        let (before, after) = repo.structured_diff_bytes(kind, path)?;
+        loomgit_plugin_host::inspect_diff(&state, &repo.cwd, path, &before, &after)
+    }
+
+    fn evict_worktree(&self, path: &Path) -> Vec<String> {
+        if let Some(watcher) = self.watchers.lock().unwrap().remove(path) {
+            watcher.close();
+        }
+        let mut aliases = Vec::new();
+        self.repositories.write().unwrap().retain(|key, session| {
+            if session.cwd == path {
+                aliases.push(key.clone());
+                false
+            } else {
+                true
+            }
+        });
+        aliases
+    }
+
     pub fn dispatch(&self, frame: &Value) -> Option<Value> {
-        respond(frame, &|method, params| self.call(method, params))
+        respond(frame, &|method, params| {
+            // Finish in-flight reads before evicting a worktree. Opens cannot
+            // recreate its watcher until Git has finished removing it.
+            if matches!(method, "worktree.remove" | "worktree.prune") {
+                let _exclusive = self.worktree_lifecycle.write().unwrap();
+                self.call(method, params)
+            } else if method == "auth.reply" {
+                self.call(method, params)
+            } else {
+                let _shared = self.worktree_lifecycle.read().unwrap();
+                self.call(method, params)
+            }
+        })
     }
 
     fn call(&self, method: &str, params: &Value) -> Result<Value, Error> {
@@ -260,7 +345,43 @@ impl Service {
         };
         let result = match method {
             "repository.snapshot" => repo.snapshot(),
-            "repository.diff" => repo.inspect_diff(field("request")?),
+            "repository.diff" => {
+                let request = field("request")?;
+                let mut diff = repo.inspect_diff(request)?;
+                match self.structured_diff(&repo, request) {
+                    Ok(Some(value)) => diff["structured"] = value,
+                    Ok(None) => {}
+                    Err(error) => diff["structuredError"] = json!(error),
+                }
+                Ok(diff)
+            }
+            "plugin.inspectDiff" => self.structured_diff(&repo, field("request")?)
+                .map(|value| value.unwrap_or(Value::Null)),
+            "plugin.list" => loomgit_plugin_host::list(&recent::directory()?, &repo.cwd),
+            "plugin.toggle" => {
+                let boolean = |key: &str| params.get(key).map(|v| {
+                    v.as_bool().ok_or_else(|| Error::params(format!("{key} 必须是布尔值。")))
+                }).transpose();
+                loomgit_plugin_host::toggle(&recent::directory()?, &repo.cwd, string("id")?,
+                    boolean("enabled")?, boolean("trusted")?)
+            }
+            "plugin.recipe" => loomgit_plugin_host::recipe(&recent::directory()?, &repo.cwd,
+                string("id")?, &params["input"]),
+            "forge.pluginRequest" => {
+                let state = recent::directory()?;
+                let (domains, request) = loomgit_plugin_host::forge_request(&state, &repo.cwd,
+                    string("id")?, &params["input"])?;
+                loomgit_forge::plugin_http(&repo.cwd, &state, &domains, &request)
+            }
+            method if method.starts_with("forge.") => {
+                let state = recent::directory()?;
+                let run = || loomgit_forge::dispatch(&repo.cwd, &state, method, params);
+                if matches!(method, "forge.applySuggestion" | "forge.checkoutRequest" | "forge.syncStack") {
+                    repo.with_write(run)
+                } else {
+                    run()
+                }
+            }
             "repository.changeIndex" => {
                 repo.change_index(string("file")?, string("action")?, expected)
             }
@@ -279,6 +400,43 @@ impl Service {
             }
             method if method.starts_with("rebase.") || method == "commit.extractPatch" => {
                 repo.rebase(method, params)
+            }
+            "worktree.remove" => {
+                let target = repo.linked_worktree(string("path")?)?;
+                let owner = if target == repo.cwd && repo.git_dir != repo.common_dir {
+                    let trees = repo.asset("worktree.list", params)?;
+                    Arc::new(Repository::open(trees[0]["path"].as_str().ok_or_else(|| Error::params("主工作树不可用。"))?)?)
+                } else {
+                    repo.clone()
+                };
+                drop(repo);
+                let aliases = self.evict_worktree(&target);
+                let result = owner.asset(method, params);
+                if result.is_err() && !aliases.is_empty() && target.is_dir() {
+                    // Git can refuse a dirty or locked tree. Keep its existing
+                    // clients usable, including clients that opened a subfolder.
+                    let reopened = Arc::new(Repository::open(&target)?);
+                    if let Some(client) = &self.client {
+                        let watcher = watcher::watch(&reopened, client.clone())?;
+                        self.watchers.lock().unwrap().insert(target, watcher);
+                    }
+                    let mut sessions = self.repositories.write().unwrap();
+                    for alias in aliases {
+                        sessions.insert(alias, reopened.clone());
+                    }
+                }
+                result
+            }
+            "worktree.prune" => {
+                let trees = repo.asset("worktree.list", params)?;
+                for tree in trees.as_array().into_iter().flatten() {
+                    if tree["prunable"] == true && tree["locked"] != true {
+                        if let Some(path) = tree["path"].as_str() {
+                            self.evict_worktree(Path::new(path));
+                        }
+                    }
+                }
+                repo.asset(method, params)
             }
             "host.openWorktree" => Ok(json!({"path":repo.linked_worktree(string("path")?)?})),
             method

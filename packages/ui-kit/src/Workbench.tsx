@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { AlertCircle, Archive, ChevronDown, ChevronRight, CircleCheck, Command, FileDiff, FolderGit2, FolderOpen, GitBranch, GitCommitHorizontal, History, RefreshCw, Terminal, Upload, Waypoints, X } from 'lucide-react'
+import { AlertCircle, Archive, ChevronDown, ChevronRight, CircleCheck, Command, FileDiff, FolderGit2, FolderOpen, GitBranch, GitCommitHorizontal, History, GitPullRequest, RefreshCw, Terminal, Upload, Waypoints, X } from 'lucide-react'
 import { Baskets } from './Baskets'
+import type { BranchRequest } from './ForgeStudio'
 import type { Ledger, TrashEntry } from './types'
 import { canRestore, sectionRows, sections } from './items'
 import type { PlanInput, PlanMode } from './PlanDrawer'
@@ -10,13 +11,17 @@ import './workbench.css'
 
 const Canvas = lazy(() => import('./Canvas').then((m) => ({default: m.Canvas})))
 const PlanDrawer = lazy(() => import('./PlanDrawer').then((m) => ({default: m.PlanDrawer})))
-const icons = {changes: FileDiff, branches: GitBranch, history: GitCommitHorizontal, shelves: Archive, recovery: History}
+const ForgeStudio = lazy(() => import('./ForgeStudio').then(m => ({default: m.ForgeStudio})))
+const PluginDrawer = lazy(() => import('./PluginDrawer').then(m => ({default: m.PluginDrawer})))
+const icons = {changes: FileDiff, branches: GitBranch, history: GitCommitHorizontal, shelves: Archive, recovery: History, collaboration: GitPullRequest}
 type Drawer = { mode: PlanMode; reviewed: Snapshot } | {mode: 'restore'; reviewed: Snapshot; record: Recovery}
 
 export function Workbench({client, chooseDirectory, initialPath}: WorkbenchProps) {
   const {repo, records, error, notice, busy, load, write, setError} = useRepository(client, initialPath)
   const [section, setSection] = useState<Section>('changes')
   const [selected, setSelected] = useState<Partial<Record<Section, string>>>({})
+  const [branchRequest, setBranchRequest] = useState<BranchRequest>()
+  const [openRequest, setOpenRequest] = useState<BranchRequest>()
   const [graphCommit,setGraphCommit] = useState<{path:string;commit:Commit}>()
   const [drawer, setDrawer] = useState<Drawer | null>(null)
   const [connecting, setConnecting] = useState(false)
@@ -131,7 +136,7 @@ export function Workbench({client, chooseDirectory, initialPath}: WorkbenchProps
       if ((event.ctrlKey || event.metaKey) && key === 'k') openPlan('compose')
       else if ((event.ctrlKey || event.metaKey) && key === 'z') openRestore()
       else if (event.ctrlKey || event.metaKey) return
-      else if (/^[1-5]$/.test(key)) {
+      else if (/^[1-6]$/.test(key)) {
         const id = sections[Number(key) - 1].id
         setSection(id)
         sectionRef.current?.querySelector<HTMLElement>('[data-section="' + id + '"]')?.focus()
@@ -195,15 +200,21 @@ export function Workbench({client, chooseDirectory, initialPath}: WorkbenchProps
                   onClick={() => setSelected({...selected, [section]: item.key})} onFocus={() => setSelected({...selected, [section]: item.key})}>
                   {item.mark && <code className={'lg-mark status-' + item.mark}>{item.mark}</code>}
                   <span><strong>{item.label}</strong>{item.detail && <small>{item.detail}</small>}</span></button>
+                {item.target.kind === 'branch' && item.target.branch.current && branchRequest && branchRequest.repoPath === repo.path && branchRequest.head === repo.currentBranch &&
+                  <button className="lg-branch-review" aria-label={'打开评审 ' + branchRequest.id} onClick={() => {
+                    setOpenRequest(branchRequest); setSection('collaboration'); setSelected({...selected, collaboration: 'forge'})
+                  }}><GitPullRequest/>{branchRequest.provider === 'gitlab' ? '!' : '#'}{branchRequest.id}{branchRequest.ci && <small>CI {branchRequest.ci}</small>}</button>}
               </div>)}</div>}
           </section>
         })}
       </nav>
       <main className="lg-canvas" ref={canvas} tabIndex={-1} aria-label="焦点预览">
         {repo.operationInProgress && <p className="lg-warning">仓库正在执行 {repo.operationInProgress}</p>}
-        <Suspense fallback={<p className="lg-note">正在打开预览…</p>}><Canvas key={repo.path + ':' + (section==='history' || section==='branches' ? 'graph' : section==='changes' && (repo.hasConflicts || repo.operationInProgress) ? 'merge' : row?.key ?? section)} repo={repo} row={row} section={section} client={client} busy={Boolean(busy)} onStage={stage} write={write} baskets={ledger?.baskets??[]}
+        <Suspense fallback={<p className="lg-note">正在打开预览…</p>}>
+          {section === 'collaboration' ? row?.target.kind === 'plugins' ? <PluginDrawer key={repo.path} client={client} repoPath={repo.path}/> :
+            <ForgeStudio key={repo.path} client={client} repo={repo} write={write} busy={Boolean(busy)} onBranchRequest={setBranchRequest} openRequest={openRequest?.repoPath === repo.path ? openRequest : undefined}/> : <Canvas key={repo.path + ':' + (section==='history' || section==='branches' ? 'graph' : section==='changes' && (repo.hasConflicts || repo.operationInProgress) ? 'merge' : row?.key ?? section)} repo={repo} row={row} section={section} client={client} busy={Boolean(busy)} onStage={stage} write={write} baskets={ledger?.baskets??[]}
           onCommit={(commit) => {setGraphCommit({path:repo.path,commit});setSection('history'); setSelected({...selected, history: commit.hash})}}
-          onRestore={() => {if (row?.target.kind === 'record') openRestore(row.target.record)}}/></Suspense>
+          onRestore={() => {if (row?.target.kind === 'record') openRestore(row.target.record)}}/>}</Suspense>
       </main>
       {drawer?.mode === 'restore' ? <aside className="lg-drawer" aria-label="恢复快照"><header><h2>恢复快照</h2>
         <button aria-label="关闭抽屉" onClick={closeDrawer}><X/></button></header><div className="lg-drawer-body">
@@ -213,7 +224,7 @@ export function Workbench({client, chooseDirectory, initialPath}: WorkbenchProps
           if (await write('recovery.rollback', {recordId: drawer.record.id, expected: checkoutFor(drawer.reviewed)}, '正在恢复')) closeDrawer()
         }}>确认恢复</button></footer></aside>
       : drawer && <Suspense fallback={<aside className="lg-drawer lg-note">正在打开操作组合…</aside>}>
-        <PlanDrawer key={drawer.mode} mode={drawer.mode} repo={drawer.reviewed} baskets={ledger?.baskets??[]} progress={progress} busy={Boolean(busy)} onClose={closeDrawer}
+        <PlanDrawer key={drawer.mode} mode={drawer.mode} client={client} repo={drawer.reviewed} baskets={ledger?.baskets??[]} progress={progress} busy={Boolean(busy)} onClose={closeDrawer}
           onRun={async (plan: PlanInput) => {
             if (await write('plan.execute', {...plan}, '正在执行操作组合')) {
               closeDrawer()

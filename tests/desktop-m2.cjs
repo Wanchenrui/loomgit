@@ -184,6 +184,23 @@ async function run(){
     assert.equal(git('-C',combined,'rev-parse','HEAD'),git('rev-parse','HEAD'))
     checkCache()
     await js("window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:"+JSON.stringify(combinedLabel)+"})")
+    await js("window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:"+JSON.stringify(label)+"})")
+    await until(()=>js("("+nativeWindows+").then(labels=>!labels.includes("+JSON.stringify(label)+"))"),'linked window closed')
+    await until(()=>js(selectLinked),'select linked worktree for removal')
+    const remove="[...document.querySelectorAll('.lg-assets details button')].find(b=>b.textContent.startsWith('确认移除 ') && !b.disabled)"
+    await until(()=>js("!!("+remove+")"),'linked worktree removal enabled')
+    await js("("+remove+").click()")
+    await until(async()=>{
+      const error=await js("document.querySelector('.lg-alert, .lg-assets [role=alert]')?.textContent")
+      if(error)throw Error(error)
+      return !fs.existsSync(linked)
+    },'worktree removed on the first request')
+    checkCache()
+    if(report) {
+      const measured=JSON.parse(fs.readFileSync(report,'utf8'))
+      measured.removeAfterCloseAttempts=1
+      fs.writeFileSync(report,JSON.stringify(measured,null,2)+'\n')
+    }
     console.log('PASS desktop split stage and worktree window, new WebView in '+windowMs.toFixed(1)+' ms')
     console.log('PASS desktop CLI repository, selected line, multiline commit, discard, trash restore, CRLF and no final newline')
   } finally {

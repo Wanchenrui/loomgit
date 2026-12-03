@@ -34,7 +34,7 @@ foreach ($target in 'egit','cdt') {
     if ($LASTEXITCODE) { throw "Target platform installation failed: $target" }
     & java @director -repository $localSite -installIU 'com.loomgit.eclipse.feature.feature.group'
     if ($LASTEXITCODE) { throw "Offline LoomGit installation failed: $target" }
-    $native = Join-Path $install 'plugins\com.loomgit.eclipse.core_0.6.1\bin\win32-x86_64\loomgit-daemon.exe'
+    $native = Join-Path $install 'plugins\com.loomgit.eclipse.core_0.8.0\bin\win32-x86_64\loomgit-daemon.exe'
     if (!(Test-Path -LiteralPath $native -PathType Leaf)) { throw 'P2 did not install the native executable.' }
     & "$PSScriptRoot\Run-InstalledSmoke.ps1" -Install $install -Target $target -RunDirectory "$run\smoke" -CdtEditor:($target -eq 'cdt')
     if ($LASTEXITCODE) { throw "Workbench smoke failed: $target" }

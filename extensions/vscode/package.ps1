@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$Daemon,
     [Alias('WebDist')][string]$Web,
-    [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\..\dist\LoomGit-0.6.1-windows-x64')
+    [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\..\dist\LoomGit-0.8.0-windows-x64')
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression

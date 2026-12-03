@@ -1,7 +1,7 @@
 Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-SymbolicName: com.loomgit.eclipse.smoke;singleton:=true
-Bundle-Version: 0.6.1
+Bundle-Version: 0.8.0
 Bundle-Name: LoomGit UI acceptance probe
 Bundle-RequiredExecutionEnvironment: JavaSE-11
 Require-Bundle: org.eclipse.core.runtime,org.eclipse.core.resources,
