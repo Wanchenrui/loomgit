@@ -5,7 +5,6 @@ use wasmi::{Config, Engine, Linker, Module, Store, StoreLimitsBuilder};
 pub(crate) const MEMORY: usize = 16 * 1024 * 1024;
 const MAX_IO: usize = MEMORY / 4;
 
-#[derive(Clone)]
 pub(crate) struct Sandbox {
     engine: Engine,
     module: Module,
@@ -35,7 +34,7 @@ impl Sandbox {
             .tables(1).table_elements(8192).instances(1).trap_on_grow_failure(true).build();
         let mut store = Store::new(&self.engine, limits);
         store.limiter(|limits| limits);
-        store.set_fuel(fuel).map_err(|e| e.to_string())?;
+        store.add_fuel(fuel).map_err(|e| e.to_string())?;
         let instance = Linker::new(&self.engine).instantiate(&mut store, &self.module)
             .and_then(|module| module.start(&mut store)).map_err(|e| e.to_string())?;
         let memory = instance.get_memory(&store, "memory").ok_or("插件必须导出 memory")?;

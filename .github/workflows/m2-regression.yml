@@ -80,6 +80,11 @@ jobs:
           name: loomgit-linux-x64
           retention-days: 1
           path: ${{ runner.temp }}/loomgit-daemon
+      - name: Validate the alternative interpreter
+        if: runner.os == 'Linux'
+        run: |
+          cargo test --release --locked -p loomgit-plugin-host --test plugins -- --nocapture
+          node --test tests/plugins-m4.test.cjs
       - name: Select the Windows GNU linker
         if: runner.os == 'Windows'
         shell: pwsh
