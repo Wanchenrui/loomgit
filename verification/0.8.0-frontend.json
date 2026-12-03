@@ -16,5 +16,12 @@
     "protectedPlan": true,
     "ordinaryViewForgeCalls": 0,
     "pageErrors": []
+  },
+  "followup": {
+    "forgeStudioBlob": "3c9b4050c70f5b94ff4aa833440ca9c7939599c6",
+    "testBlob": "333089f68317a5841c0cc5651aba2056943777a3",
+    "pipelineFallbackBadge": true,
+    "productionBuild": "passed",
+    "browser": "passed"
   }
 }

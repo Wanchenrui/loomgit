@@ -131,9 +131,25 @@ function RemoteForge({repo, client, write, busy, remote, onBranchRequest, openRe
     setNextPage(data.hasMore ? page + 1 : undefined)
     setRequests(previous => page === 1 ? data.requests : [...(previous || []), ...data.requests.filter(r => !previous?.some(item => item.id === r.id))])
     const match = data.requests.find(r => r.head === repo.currentBranch)
-    if (mounted.current && status?.provider && (match || (page === 1 && filter === 'open'))) onBranchRequest(match ? {
-      repoPath: repo.path, remote, provider: status.provider, id: match.id, head: match.head, ci: match.ci,
-    } : undefined)
+    if (!mounted.current || !status?.provider) return
+    if (!match) {
+      if (page === 1 && filter === 'open') onBranchRequest(undefined)
+      return
+    }
+    let ci = match.ci
+    if (!ci || status.provider === 'github') {
+      try {
+        const result = await call<{pipelines: {status: string}[]; checks?: {status: string; conclusion?: string}[]}>('pipelines', {id: match.id})
+        const checks = result.checks?.map(check => check.conclusion || check.status) || []
+        ci = checks.find(s => ['failure','timed_out','cancelled','action_required'].includes(s))
+          || checks.find(s => ['in_progress','queued','pending'].includes(s))
+          || result.pipelines[0]?.status || checks[0]
+      } catch (e) {
+        ci = undefined
+        if (mounted.current) setError('无法读取当前分支的 CI 状态。' + errorMessage(e))
+      }
+    }
+    if (mounted.current) onBranchRequest({repoPath: repo.path, remote, provider: status.provider, id: match.id, head: match.head, ci})
   }
   const created = async (id: number) => { await list(); await inspect(id) }
   return <>

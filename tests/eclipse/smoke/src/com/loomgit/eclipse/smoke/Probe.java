@@ -186,6 +186,11 @@ public final class Probe implements IStartup {
             return browser != null;
         }));
         until("encrypted RPC displayed the working tree", () -> js("return !!document.querySelector('.lg-code-line.add')"));
+        js("document.querySelector('[data-section=collaboration]').click(); return true");
+        until("Open plugin management in installed host", () -> js("const b=[...document.querySelectorAll('[data-row]')].find(b=>b.textContent==='插件管理');if(!b)return false;b.click();return true"));
+        until("Packaged embedded diff plugin enabled", () -> js("return [...document.querySelectorAll('.lg-plugin')].some(p=>p.innerText.includes('loomgit.embedded-diff')&&p.innerText.includes('diff.structured')&&p.querySelector('input:checked'))"));
+        js("document.querySelector('[data-section=changes]').click(); return true");
+        until("Returned to repository diff", () -> js("return !!document.querySelector('.lg-code-line.add')"));
         if (!egit) until("standalone dirty file decorator returned [M]", () -> ui(() -> {
             var manager = PlatformUI.getWorkbench().getDecoratorManager();
             if (!manager.getEnabled("com.loomgit.eclipse.dirty")) return false;

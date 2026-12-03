@@ -11,7 +11,7 @@ async function run() {
   const snap = {path: repoPath, name:'board', currentBranch:'feature', detached:false, head:sha, defaultRemote:'origin', commits:[],
     branches:[{name:'feature',hash:sha,current:true,remote:false}],remotes:[{name:'origin',url:'https://gitlab.test/group/sub/board.git'}],
     files:[{path:'board.ioc',index:' ',workingDir:'M'}],stashes:[],worktrees:[],ahead:0,behind:0}
-  const request = {id:7,title:'复核时钟配置',head:'feature',base:'main',sha,body:'时钟树更新',ci:'failed',state:'open'}
+  const request = {id:7,title:'复核时钟配置',head:'feature',base:'main',sha,body:'时钟树更新',state:'open'}
   const state = {plugins:[{id:'test',name:'工程插件',source:'repository',trusted:false,enabled:false,executable:true,patterns:['*.ioc'],capabilities:['diff.structured']}],resolved:false}
   const calls = []
   const status = {provider:'gitlab',host:'gitlab.test',project:'group/sub/board',authenticated:true,tlsVerifyDisabled:false,base:'main',branch:'feature',template:'项目模板'}
@@ -97,6 +97,7 @@ async function run() {
     assert.equal(applied.params.sha,sha);assert.equal(applied.params.startLine,1)
     assert.equal(calls.find(f=>f.method==='forge.runJob').params.job,31)
     await page.keyboard.press('2')
+    assert.match(await button('打开评审 7').innerText(), /CI failed/)
     await button('打开评审 7').click()
     await page.getByText('复核时钟配置',{exact:false}).last().waitFor()
     await page.keyboard.press('p')

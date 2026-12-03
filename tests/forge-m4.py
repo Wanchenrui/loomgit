@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import ssl
 import subprocess
 import tempfile
@@ -44,6 +45,7 @@ class Forge:
         self.remaining, self.played, self.merged = 1, False, False
         self.approved = False
         self.race_on_merge = False
+        self.community = False
         outer = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -101,7 +103,7 @@ class Forge:
         if self.kind == "github":
             if path == "/api/graphql":
                 assert "reviewThreads" in body["query"]
-                notes = [dict(databaseId=5, author={"login": "owner"}, body="```suggestion\nint target = 2;\n```",
+                notes = [dict(databaseId=5, author={"login": "owner"}, body="```suggestion\nint target = 2; /* 建议 */\n```",
                               commit={"oid": self.sha})]
                 thread = dict(id="thread1", isResolved=True, isOutdated=False, path="src.c", line=2, startLine=2, diffSide="RIGHT", comments={"nodes": notes, "pageInfo": {}})
                 return 200, {"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [thread], "pageInfo": {}}}}}}
@@ -169,8 +171,11 @@ class Forge:
             if part == "/merge_requests/1":
                 return 200, dict(mr, blocking_discussions_resolved=bool(self.discussions) and self.discussions[0]["notes"][0]["resolved"])
             if part.endswith("/approval_state"):
+                assert not self.community, "GitLab CE has no licensed rule endpoint"
                 return 200, {"rules": [{"name": "maintainers", "approvals_required": 1, "approved": self.approved}]}
             if part.endswith("/approvals"):
+                if self.community:
+                    return 200, {"approved":True,"user_can_approve":True,"user_has_approved":True,"approved_by":[{"user":{"username":"owner"}}]}
                 return 200, {"approvals_required": 1, "approvals_left": int(not self.approved), "approved_by": []}
             if part.endswith("/approve"):
                 assert body["sha"] == self.sha
@@ -248,9 +253,12 @@ def main():
     parser.add_argument("--output", type=Path)
     args=parser.parse_args()
     executable=args.daemon.resolve()
-    result={"daemonSha256":hashlib.sha256(executable.read_bytes()).hexdigest(), "providers":{}}
+    result={"providers":{}}
     with tempfile.TemporaryDirectory(prefix="loomgit-forge-") as d:
         root=Path(d)
+        binary=root/executable.name
+        shutil.copy2(executable,binary)
+        result["daemonSha256"]=hashlib.sha256(binary.read_bytes()).hexdigest()
         ctx=certificate(root)
         repo,sha,original=init_repo(root)
         state=root/"state"
@@ -258,7 +266,7 @@ def main():
                  NO_PROXY="127.0.0.1,localhost", no_proxy="127.0.0.1,localhost", GIT_CONFIG_NOSYSTEM="1",
                  GIT_CONFIG_GLOBAL=os.devnull)
         env.pop("GIT_SSL_CAINFO",None)
-        child=subprocess.Popen([str(executable)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)
+        child=subprocess.Popen([str(binary)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)
         events=[]
         count=0
         def rpc(op,err=False,**params):
@@ -328,7 +336,7 @@ def main():
                         note=detail["threads"][0]["notes"][0]
                         applied=forge("applySuggestion",id=1,path=note["path"],sha=note["sha"],line=note["line"],
                                       startLine=note["startLine"],suggestion=note["suggestion"])
-                        expected=original.replace(b"int target = 1",b"int target = 2")
+                        expected=original.replace(b"int target = 1;", "int target = 2; /* 建议 */".encode("gbk"))
                         digest=hashlib.sha256(expected).hexdigest()
                         assert applied["sha256"]==digest
                         oid=run(["git","hash-object","--no-filters","--","src.c"],repo).strip()
@@ -352,6 +360,10 @@ def main():
                     server.race_on_merge=False
                     forge("mergeRequest",id=1,sha=sha,method="squash",auto=True)
                     assert server.merged
+                    if kind=="gitlab":
+                        server.community=True
+                        ce=forge("inspectRequest",id=1)["approvals"]
+                        assert ce["required"]==0 and ce["rules"]==[] and ce["approvedBy"]==["owner"]
                     raw=b"".join(f.read_bytes() for f in state.rglob("*") if f.is_file())
                     assert server.token.encode() not in raw
                     run(["git","config",f"http.{server.origin}/.sslVerify","false"],repo)

@@ -5,6 +5,10 @@ pub(crate) fn store(path: &Path, scope: &str, token: &str) -> Result<()> {
     if token.is_empty() || token.len() > 8192 || token.chars().any(char::is_control) {
         return Err("Invalid forge access token".into());
     }
+    let directory = path.ancestors().find(|p| p.is_dir()).ok_or("Missing state directory")?;
+    if crate::git(directory, &["rev-parse", "--git-dir"]).is_ok() {
+        return Err("Choose a credential state directory outside Git repositories".into());
+    }
     let sealed = crypt(path, scope, token.as_bytes(), true)?;
     write(path, &sealed)
 }
@@ -116,6 +120,14 @@ fn crypt(path: &Path, scope: &str, data: &[u8], encrypt: bool) -> Result<Vec<u8>
                 .trim()
                 .into()
         } else if encrypt {
+            let files = fs::read_dir(parent).map_err(|e|e.to_string())?;
+            for entry in files {
+                let name = entry.map_err(|e|e.to_string())?.file_name();
+                let name = name.to_string_lossy();
+                if name.len() == 64 && name.bytes().all(|b|b.is_ascii_hexdigit()) {
+                    return Err("Unlock the existing Forge encryption key in Secret Service".into());
+                }
+            }
             let mut random = [0u8; 32];
             getrandom::fill(&mut random).map_err(|e| e.to_string())?;
             let value: String = random.iter().map(|b| format!("{b:02x}")).collect();

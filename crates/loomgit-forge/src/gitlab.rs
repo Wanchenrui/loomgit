@@ -2,8 +2,15 @@ use super::*;
 use local::{checks, clean_log, suggestion};
 
 fn approvals(c: &Client, path: &str) -> Result<Value> {
-    let rules = c.maybe(&format!("{path}/approval_state"))?;
-    let summary = c.maybe(&format!("{path}/approvals"))?;
+    let summary = c.get(&format!("{path}/approvals"))?;
+    // CE returns approved_by without rule counts. Detailed approval rules
+    // are available only on instances advertising those EE requirements.
+    let rules = if summary["has_approval_rules"] == true
+        || summary["approvals_required"].as_u64().unwrap_or(0) > 0 {
+        c.maybe(&format!("{path}/approval_state"))?
+    } else {
+        Value::Null
+    };
     let mut required = summary["approvals_required"].as_u64().unwrap_or(0);
     let mut remaining = summary["approvals_left"].as_u64().unwrap_or(0);
     let mut entries = vec![];

@@ -88,6 +88,11 @@ async function run() {
     },'Alt+G to show repository via bundled daemon')
     const root = work.locator('.loomgit')
     assert.equal((await root.locator('.lg-repo-label').getAttribute('title')).toLowerCase(),repo.toLowerCase())
+    await work.locator('[data-section=collaboration]').click()
+    await work.getByRole('button',{name:'插件管理',exact:true}).click()
+    const embedded = work.locator('.lg-plugin').filter({hasText:'loomgit.embedded-diff'})
+    assert(await embedded.getByRole('checkbox').isChecked())
+    assert.match(await embedded.innerText(), /diff\.structured/)
     fs.appendFileSync(path.join(repo,'.git','info','exclude'),'\nDebug/\n')
     const cache = path.join(repo,'Debug','main.o')
     fs.mkdirSync(path.dirname(cache))
@@ -218,7 +223,7 @@ async function run() {
         if (frame !== work && await frame.locator('.lg-repo-label').getAttribute('title',{timeout:300}).then(p=>p?.toLowerCase() === repo.toLowerCase()).catch(()=>false)) return frame
       }
     }, 'docked SCM workbench')
-    console.log(JSON.stringify({mode,installed:true,scmView:true,worktreeAddMs,openWorktreeVisibleMs:electronShownMs,nativeWindowMs,electronCreatedMs,electronShownMs,openWorktreeMs,cachePreserved:true,removedOnFirstAttempt:true,shortcut:'Alt+G',handshake:true,staged:1,multilineCommit:true,externalRefresh:true,focusRestored:selection,cli,version:call('--version').split(/\s+/)[0]}))
+    console.log(JSON.stringify({mode,installed:true,scmView:true,worktreeAddMs,openWorktreeVisibleMs:electronShownMs,nativeWindowMs,electronCreatedMs,electronShownMs,openWorktreeMs,cachePreserved:true,removedOnFirstAttempt:true,bundledPluginEnabled:true,shortcut:'Alt+G',handshake:true,staged:1,multilineCommit:true,externalRefresh:true,focusRestored:selection,cli,version:call('--version').split(/\s+/)[0]}))
   } catch(e) {
     console.error('VS Code acceptance failed:',e)
     for (const f of page?.frames() || []) {

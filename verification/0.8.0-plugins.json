@@ -1,0 +1,54 @@
+{
+  "version": "0.8.0",
+  "platform": "windows-x64",
+  "date": "2026-12-03",
+  "guest": {
+    "format": "wasm32-unknown-unknown",
+    "bytes": 123339,
+    "sha256": "5fc61351e5bd85c11b9219d34a89760d3a2f6131be6b49e06f4f5fe42bc9efa2"
+  },
+  "host": {
+    "command": "cargo test -p loomgit-plugin-host --release --test plugins -- --nocapture",
+    "passed": 5,
+    "failed": 0,
+    "fuelExhaustionMs": 86.9769,
+    "memoryGrowthRefused": true,
+    "undeclaredImportRefused": true,
+    "repositoryTrustRevokedAfterByteChange": true,
+    "limits": {
+      "memoryBytes": 16777216,
+      "thirdPartyFuel": 200000
+    }
+  },
+  "stdio": {
+    "source": "7de38611b1130ff5fab95453dca2bae485aa4f83",
+    "daemonBytes": 7823872,
+    "daemonSha256": "322a73791cf41d0d3d2fe9fa521c12f892247972f39aca08994453123d249bfb",
+    "command": "node --test tests/plugins-m4.test.cjs",
+    "passed": 2,
+    "failed": 0,
+    "durationMs": 21593.6477,
+    "ordinaryDiffAfterEachFault": true,
+    "configuration": {
+      "iocLines": 323,
+      "expectedSemanticChanges": 2,
+      "observedSemanticChanges": 2,
+      "xmlFormats": [
+        ".cproject",
+        ".scfg",
+        ".project",
+        ".uvprojx"
+      ],
+      "xmlEncodings": [
+        "GBK",
+        "Shift-JIS",
+        "UTF-8-BOM",
+        "UTF-8"
+      ],
+      "falsePositivesOnReorder": 0,
+      "expectedAdditionsPerFormat": 2,
+      "observedAdditionsPerFormat": 2,
+      "originalFileBytesVerified": true
+    }
+  }
+}
