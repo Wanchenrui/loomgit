@@ -4,11 +4,11 @@
 
 ## 构建
 
-安装 Rust 的 wasm32-unknown-unknown 目标。在普通 Rust 开发环境中，从本目录运行以下命令，复制 release 目录下的 loomgit_embedded_diff.wasm 至本目录并命名为 embedded-diff.wasm。
+安装 Rust 的 wasm32v1-none 目标。在普通 Rust 开发环境中，从本目录运行以下命令，复制 release 目录下的 loomgit_embedded_diff.wasm 至本目录并命名为 embedded-diff.wasm。
 
 ```sh
-rustup target add wasm32-unknown-unknown
-RUSTFLAGS="-C target-cpu=mvp -C target-feature=+bulk-memory,+sign-ext,+mutable-globals" cargo build --locked --release --target wasm32-unknown-unknown
+rustup target add wasm32v1-none
+RUSTFLAGS="-C target-cpu=mvp" cargo build --locked --release --target wasm32v1-none
 ```
 
 本机隔离工具链从仓库根目录执行以下 PowerShell 命令。
@@ -18,11 +18,11 @@ RUSTFLAGS="-C target-cpu=mvp -C target-feature=+bulk-memory,+sign-ext,+mutable-g
 . .\scripts\Use-LoomGitJava.ps1
 $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = $loomLinker
 $env:CARGO_BUILD_RUSTFLAGS = '-C link-self-contained=yes'
-$env:CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS = '-C target-cpu=mvp -C target-feature=+bulk-memory,+sign-ext,+mutable-globals'
+$env:CARGO_TARGET_WASM32V1_NONE_RUSTFLAGS = '-C target-cpu=mvp'
 Remove-Item Env:RUSTFLAGS
-cargo build --manifest-path packages/plugin-embedded-diff/Cargo.toml --locked --release --target wasm32-unknown-unknown --target-dir "$loomBuild/target-embedded-guest"
+cargo build --manifest-path packages/plugin-embedded-diff/Cargo.toml --locked --release --target wasm32v1-none --target-dir "$loomBuild/target-embedded-guest"
 if ($LASTEXITCODE -eq 0) {
-    Copy-Item "$loomBuild/target-embedded-guest/wasm32-unknown-unknown/release/loomgit_embedded_diff.wasm" packages/plugin-embedded-diff/embedded-diff.wasm
+    Copy-Item "$loomBuild/target-embedded-guest/wasm32v1-none/release/loomgit_embedded_diff.wasm" packages/plugin-embedded-diff/embedded-diff.wasm
 }
 ```
 
@@ -44,6 +44,8 @@ separator = "="
 ignore = ["^generatorTimestamp$"]
 groups = [{ name = "时钟", pattern = "^clock[.]" }]
 ```
+
+来宾使用 WebAssembly MVP 整数、浮点、线性内存和函数表。宿主先验证原模块、拒绝外部导入，再向控制流基本块插入私有燃料计量并限制内存增长。处理后的模块再次通过 wasmi 校验。内置模块随发行件压缩封装，发布校验会解压并逐字节核对源 Wasm。
 
 一个 Wasm 实例处理一次调用，使用 16 MiB 线性内存上限。宿主只接收模块导出的 memory、alloc 和相应能力方法。输入是 UTF-8 JSON 的字节。宿主调用 `alloc(len: i32) -> i32`，向返回地址复制输入，再调用 `(ptr: i32, len: i32) -> i64`。结果高 32 位是输出地址，低 32 位是 UTF-8 JSON 输出字节数。包含 error 字符串的对象将向调用者报告解析失败。
 

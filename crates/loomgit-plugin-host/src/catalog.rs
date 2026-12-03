@@ -103,9 +103,15 @@ impl Plugin {
         static SANDBOX: OnceLock<Result<Sandbox>> = OnceLock::new();
         if self.source == Source::Builtin {
             SANDBOX.get_or_init(|| {
-                let start = b"LoomGit embedded-diff\x00".len() + 8;
-                let bytes = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(&MODULE[start..], MAX_MODULE)
+                let record = std::hint::black_box(MODULE).strip_prefix(b"LoomGit embedded-diff\x00")
+                    .ok_or("内置插件记录无效")?;
+                let (header, data) = record.split_at_checked(8).ok_or("缺少内置插件长度")?;
+                let raw = u32::from_le_bytes(header[..4].try_into().unwrap()) as usize;
+                let packed = u32::from_le_bytes(header[4..].try_into().unwrap()) as usize;
+                if packed != data.len() || raw > MAX_MODULE { return Err("内置插件长度无效".into()); }
+                let bytes = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(data, raw)
                     .map_err(|_| "内置插件压缩数据无效".to_string())?;
+                if bytes.len() != raw { return Err("内置插件解压长度不符".into()); }
                 Sandbox::compile(&bytes)
             }).as_ref().map_err(String::clone)?
                 .invoke(export, input, 100_000_000)
