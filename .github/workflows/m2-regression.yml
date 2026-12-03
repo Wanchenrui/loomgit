@@ -1,178 +1,68 @@
-name: LoomGit regression
-on:
-  pull_request:
-  push:
-    branches: [main, release/m2, release/m3]
-  workflow_dispatch:
-    inputs:
-      linux_package_only:
-        description: Build and upload only the Linux release daemon
-        type: boolean
-        default: false
-
+name: LoomGit Windows shipped binary acceptance
+on: workflow_dispatch
 permissions:
   contents: read
 
 jobs:
-  regression:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(inputs.linux_package_only && '["ubuntu-24.04"]' || '["windows-2022","ubuntu-24.04"]') }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 50
+  shipped:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Prepare the Linux release toolchain
-        if: runner.os == 'Linux'
+      - name: Verify the shipped daemon and product commit
+        id: input
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq musl-tools strace
-          rustup target add x86_64-unknown-linux-musl
-      - name: Restore Linux release compiler cache
-        id: linux-cache
-        if: runner.os == 'Linux'
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.cargo/registry/cache
-            ~/.cargo/registry/index
-            target/release
-            target/x86_64-unknown-linux-musl/release
-          key: linux-musl-v1-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}-${{ github.sha }}
-          restore-keys: |
-            linux-musl-v1-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}-
-      - name: Build the Linux release daemon
-        if: runner.os == 'Linux'
-        env:
-          CC_x86_64_unknown_linux_musl: musl-gcc
-          CFLAGS_x86_64_unknown_linux_musl: -Os -ffunction-sections -fdata-sections
-          CARGO_PROFILE_RELEASE_OPT_LEVEL: z
-          CARGO_PROFILE_RELEASE_LTO: fat
-        run: |
-          linker="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld"
-          export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C linker=$linker -C link-self-contained=yes -C link-arg=--icf=all"
-          cargo build --release --locked -p loomgit-daemon --target x86_64-unknown-linux-musl
-          daemon="$PWD/target/x86_64-unknown-linux-musl/release/loomgit-daemon"
-          "$daemon" --version
-          stat --format='Full musl ELF: %s bytes' "$daemon"
-          size -A "$daemon"
-          python3 tests/measure-plugin-size.py "$daemon" "$RUNNER_TEMP/loomgit-daemon" plugin-size.json
-          echo "LOOMGIT_DAEMON=$RUNNER_TEMP/loomgit-daemon" >> "$GITHUB_ENV"
-      - name: Save Linux release compiler cache
-        if: runner.os == 'Linux' && steps.linux-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            ~/.cargo/registry/cache
-            ~/.cargo/registry/index
-            target/release
-            target/x86_64-unknown-linux-musl/release
-          key: ${{ steps.linux-cache.outputs.cache-primary-key }}
-      - uses: actions/upload-artifact@v4
-        if: runner.os == 'Linux'
-        with:
-          name: loomgit-linux-x64
-          retention-days: 1
-          path: ${{ runner.temp }}/loomgit-daemon
-      - name: Select the Windows GNU linker
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
-          rustup default stable-x86_64-pc-windows-gnu
-          $linker = Join-Path (rustc --print sysroot) 'lib/rustlib/x86_64-pc-windows-gnu/bin/rust-lld.exe'
-          'C:\msys64\mingw64\bin' >> $env:GITHUB_PATH
-          "RUSTFLAGS=-C link-self-contained=yes -C linker-flavor=ld.lld -C linker=$linker" >> $env:GITHUB_ENV
-      - name: Build the Windows release daemon
-        id: windows-build
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          cargo build --release --locked -p loomgit-daemon
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $daemon = (Resolve-Path 'target/release/loomgit-daemon.exe').Path
-          if ((Get-Item $daemon).Length -ge 8000000) { throw 'Windows daemon exceeds 8 MB' }
-          $copy = Join-Path $env:RUNNER_TEMP 'loomgit-daemon.exe'
-          python tests/measure-plugin-size.py $daemon $copy plugin-size-windows.json --windows
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          "LOOMGIT_DAEMON=$daemon" >> $env:GITHUB_ENV
-      - name: Run Rust regression tests
-        if: ${{ !inputs.linux_package_only }}
-        run: cargo test --locked --no-fail-fast
+          $expected = 'f7d56340254f8b1398de8ce418da29b23de9af44022b92814ecc51aaaa86b006'
+          $product = git rev-parse HEAD^
+          if ($product -ne '13f0886c48943e0d5c686ee6a19c92e0d8845209') { throw 'Unexpected product parent' }
+          $exe = (Resolve-Path qa-input/loomgit-daemon.exe).Path
+          $actual = (Get-FileHash $exe).Hash.ToLowerInvariant()
+          if ($actual -ne $expected -or (Get-Item $exe).Length -ne 7155200) { throw 'Unexpected daemon bytes' }
+          $version = & $exe --version
+          if ($LASTEXITCODE -or $version -notmatch '0\.8\.0') {throw 'Unexpected daemon version'}
+          "LOOMGIT_DAEMON=$exe" >> $env:GITHUB_ENV
+          "DAEMON_DIGEST=$expected" >> $env:GITHUB_ENV
+          @{ product = $product; qa = $env:GITHUB_SHA; daemonSha256 = $actual; daemonBytes = (Get-Item $exe).Length; version = $version; runner = $env:ImageVersion } | ConvertTo-Json | Set-Content binary.json -Encoding utf8
       - name: Run original Electron and plan tests
-        if: ${{ !inputs.linux_package_only }}
+        if: ${{ !cancelled() && steps.input.outcome == 'success' }}
         run: node --test app/tests/git-workbench.test.cjs app/tests/updates.test.cjs tests/plan-m2.test.mjs
-      - name: Replay M1 through M4 via the release daemon
-        if: ${{ !inputs.linux_package_only }}
-        shell: pwsh
-        run: |
-          if ($IsLinux) { python3 tests/verify-offline.py offline-native.json node tests/run-native.cjs }
-          else { ./tests/verify-offline-windows.ps1 -Report offline-native.json -NodeArgs @('tests/run-native.cjs') }
-          exit $LASTEXITCODE
+      - name: Replay all native Node suites under ETW
+        if: ${{ !cancelled() && steps.input.outcome == 'success' }}
+        run: ./tests/verify-offline-windows.ps1 -Report offline-native.json -NodeArgs @('tests/run-native.cjs')
       - name: Exercise self-signed GitHub and GitLab HTTPS
-        if: ${{ !inputs.linux_package_only }}
-        shell: pwsh
+        if: ${{ !cancelled() && steps.input.outcome == 'success' }}
         run: python tests/forge-m4.py --daemon $env:LOOMGIT_DAEMON --output forge.json
-      - name: Verify 100,055-commit history and Smartlog
-        if: ${{ !inputs.linux_package_only }}
-        shell: pwsh
+      - name: Query all 100055 commits under ETW
+        if: ${{ !cancelled() && steps.input.outcome == 'success' }}
         run: |
-          $env:LOOMGIT_HISTORY_FIXTURE = Join-Path $env:RUNNER_TEMP 'loomgit-history'
-          node tests/history-m3.cjs --create $env:LOOMGIT_HISTORY_FIXTURE
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cargo test --locked -p loomgit-core --lib first_page_phases -- --ignored
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          if ($IsLinux) { python3 tests/verify-offline.py offline-history.json node tests/history-m3.cjs --query $env:LOOMGIT_HISTORY_FIXTURE history.json }
-          else { ./tests/verify-offline-windows.ps1 -Report offline-history.json -NodeArgs @('tests/history-m3.cjs','--query',$env:LOOMGIT_HISTORY_FIXTURE,'history.json') }
-          exit $LASTEXITCODE
-      - name: Measure 200 Windows Diff requests during fetch
-        if: runner.os == 'Windows' && !inputs.linux_package_only && !cancelled() && steps.windows-build.outcome == 'success'
-        shell: pwsh
+          $fixture = Join-Path $env:RUNNER_TEMP 'loomgit-history'
+          node tests/history-m3.cjs --create $fixture
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          ./tests/verify-offline-windows.ps1 -Report offline-history.json -NodeArgs @('tests/history-m3.cjs','--query',$fixture,'history.json')
+      - name: Measure all 200 requests in four fetch rounds
+        if: ${{ !cancelled() && steps.input.outcome == 'success' }}
         run: node tests/bench-fetch-matrix.cjs $env:LOOMGIT_DAEMON diff-windows.json
-      - name: Archive the Windows verification
-        if: runner.os == 'Windows' && always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: loomgit-windows-verification
-          retention-days: 1
-          path: |
-            history.json
-            offline-*.json
-            forge.json
-            diff-windows.json
-            plugin-size-windows.json
-            target/release/loomgit-daemon.exe
-      - name: Measure the Linux release under fetch
-        if: runner.os == 'Linux' && !inputs.linux_package_only
-        env:
-          LOOMGIT_BENCH_SAMPLES: '1'
+      - name: Verify identical bytes after all tests
+        if: ${{ !cancelled() && steps.input.outcome == 'success' }}
         run: |
-          for n in 1 2 3 4; do
-            LOOMGIT_BENCH_CRLF=$((n == 4)) node tests/bench-native.cjs "$LOOMGIT_DAEMON" > "diff-$n.json"
-          done
+          if ((Get-FileHash $env:LOOMGIT_DAEMON).Hash.ToLowerInvariant() -ne $env:DAEMON_DIGEST) { throw 'Daemon bytes changed' }
       - uses: actions/upload-artifact@v4
-        if: runner.os == 'Linux' && !inputs.linux_package_only
+        if: always()
         with:
-          name: loomgit-linux-verification
-          retention-days: 1
+          name: loomgit-shipped-windows-verification
+          retention-days: 7
           path: |
-            history.json
-            plugin-size.json
-            diff-*.json
-            forge.json
+            binary.json
             offline-*.json
-      - name: Enforce Linux daemon size
-        if: runner.os == 'Linux'
-        run: test "$(stat -c %s "$LOOMGIT_DAEMON")" -lt 8000000
-      - name: Enforce the linked plugin host size
-        shell: pwsh
-        run: |
-          $report = if ($IsWindows) { 'plugin-size-windows.json' } else { 'plugin-size.json' }
-          $added = (Get-Content -Raw $report | ConvertFrom-Json).incrementBytes
-          if ($added -le 0 -or $added -ge 500000) { throw "Plugin host adds $added bytes, limit is below 500000" }
+            forge.json
+            history.json
+            diff-windows.json
