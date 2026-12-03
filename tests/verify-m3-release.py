@@ -49,8 +49,8 @@ def verify(folder):
     classes = {}
     with zipfile.ZipFile(io.BytesIO(site)) as repository:
         with zipfile.ZipFile(io.BytesIO(repository.read("content.jar"))) as metadata:
-            root = ET.fromstring(metadata.read("content.xml"))
-            assert root.find(".//unit[@id='com.loomgit.eclipse.feature.feature.group'][@version='0.8.0']") is not None
+            catalog = ET.fromstring(metadata.read("content.xml"))
+            assert catalog.find(".//unit[@id='com.loomgit.eclipse.feature.feature.group'][@version='0.8.0']") is not None
         for plugin in ("core", "ui", "egit.bridge"):
             name = f"plugins/com.loomgit.eclipse.{plugin}_0.8.0.jar"
             with zipfile.ZipFile(io.BytesIO(repository.read(name))) as bundle:

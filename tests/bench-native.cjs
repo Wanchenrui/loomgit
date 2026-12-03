@@ -22,8 +22,8 @@ async function sample(action, prepare) {
     if (prepare) prepare(i)
     times.push((await timed(action)).ms)
   }
-  times.sort((a, b) => a - b)
-  return { n: times.length, p50: times[12], p95: times[23], max: times[24],
+  const sorted = [...times].sort((a, b) => a - b)
+  return { n: times.length, p50: sorted[12], p95: sorted[23], max: sorted[24],
     ...(process.env.LOOMGIT_BENCH_SAMPLES === '1' ? { samples: times } : {}) }
 }
 

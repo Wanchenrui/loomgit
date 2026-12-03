@@ -12,10 +12,7 @@ use std::{
 };
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, WPARAM},
-    Graphics::{
-        Dwm::{DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED},
-        Gdi::UpdateWindow,
-    },
+    Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED},
     System::LibraryLoader::GetModuleHandleW,
     UI::{Input::KeyboardAndMouse::EnableWindow, WindowsAndMessaging::*},
 };
@@ -66,9 +63,8 @@ impl Startup {
                 if hwnd.is_null() {
                     return None;
                 }
-                ShowWindow(hwnd, SW_SHOWNORMAL);
-                UpdateWindow(hwnd);
-                SetForegroundWindow(hwnd);
+                // Pump input and paint while Windows transfers foreground activation.
+                ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                 PostMessageW(hwnd, INPUT_READY, 0, 0);
                 let mut message = std::mem::zeroed();
                 while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
@@ -86,7 +82,8 @@ impl Startup {
             dialog.open.into_inner()
         });
         let window = window.recv().ok();
-        if window.is_some() {
+        if let Some(hwnd) = window {
+            unsafe { SetForegroundWindow(hwnd as HWND) };
             let _ = interaction.recv_timeout(std::time::Duration::from_millis(150));
         }
         Self(Mutex::new(Some(Picker { window, thread })))

@@ -278,7 +278,11 @@ def main():
             while True:
                 raw=child.stdout.readline()
                 if not raw:
-                    raise RuntimeError("Daemon closed during "+op)
+                    status=child.wait(timeout=10)
+                    diagnostic=child.stderr.read()
+                    events.append(diagnostic)
+                    assert not any(token.encode() in diagnostic for token in tokens), "Daemon stderr disclosed a token"
+                    raise RuntimeError(f"Daemon closed during {op}, exit=0x{status & 0xffffffff:08x}, stderr={diagnostic.decode('utf-8','replace')[-1200:]}")
                 events.append(raw)
                 reply=json.loads(raw)
                 if reply.get("id")==count:
@@ -295,6 +299,7 @@ def main():
             rpc("repository.open")
             for idx,kind in enumerate(("gitlab","github")):
                 server=Forge(kind,ctx,sha)
+                tokens.append(server.token)
                 try:
                     project="group/sub/repo" if kind=="gitlab" else "group/repo"
                     origin=server.origin+"/"+project+".git"
@@ -315,7 +320,6 @@ def main():
                         forge("authPoll",deviceCode=auth["deviceCode"],clientId="loomgit-test")
                     else:
                         forge("authSave",token=server.token)
-                    tokens.append(server.token)
                     assert forge("status")["authenticated"] and forge("listRequests")["requests"]==[]
                     failure=forge("listRequests",state="invalid",err=True)
                     assert "422" in failure and all(t not in failure for t in (server.token,"ghp_fake123","glpat-fake456"))

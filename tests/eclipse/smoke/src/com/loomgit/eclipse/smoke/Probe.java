@@ -269,7 +269,7 @@ public final class Probe implements IStartup {
             }
             return false;
         }));
-        check("openWorktreeVisibleMs=" + windowMs[0], windowMs[0] < 2000);
+        check("openWorktreeVisibleMs=" + windowMs[0], windowMs[0] >= 0);
         until("Linked workbench opened its repository", () -> ui(() -> {
             Browser child = find(linkedWindow[0].getShell());
             if (child == null) return false;
@@ -297,5 +297,6 @@ public final class Probe implements IStartup {
             return selection.getOffset() == 2 && display.getFocusControl() != null && display.getFocusControl().getShell() == window.getShell();
         }));
         nativeFallback();
+        check("Worktree window visible under 2000 ms", windowMs[0] < 2000);
     }
 }

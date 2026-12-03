@@ -14,6 +14,8 @@ async function run(){
   git('init','-q');git('config','user.name','LoomGit tests');git('config','user.email','tests@example.invalid')
   git('config','core.autocrlf','false')
   const file=path.join(repo,'control.txt')
+  const config = path.join(repo,'board.ioc')
+  fs.writeFileSync(config,'GPIO.Pin=PA0\r\nRCC.PLL=4\r\n')
   fs.writeFileSync(file,'first\r\nlast');git('add','.');git('commit','-qm','base')
   fs.writeFileSync(file,'first\r\nchange A\r\nchange B\r\nlast')
   const listener=net.createServer()
@@ -196,9 +198,23 @@ async function run(){
       return !fs.existsSync(linked)
     },'worktree removed on the first request')
     checkCache()
+    fs.writeFileSync(config,'RCC.PLL=8\r\nGPIO.Pin=PA0\r\n')
+    const bytes = fs.readFileSync(config)
+    await js("document.querySelector('[data-section=changes]').click()")
+    await until(() => js("(() => {const row = [...document.querySelectorAll('[data-row]')].find(r=>r.textContent.includes('board.ioc')); row?.click(); return !!row})()"),'embedded project file')
+    await until(() => js("document.querySelectorAll('.lg-semantic tbody tr').length === 1"),'one semantic change')
+    const values = await js("[...document.querySelector('.lg-semantic tbody tr').cells].map(cell=>cell.textContent)")
+    assert.deepEqual(values.slice(-3),['修改','4','8'])
+    await js("document.querySelector('[aria-label=差异视图] button:last-child').click()")
+    await until(() => js("!!document.querySelector('.lg-code-line.add')"),'raw lines of the same file')
+    await js("document.querySelector('[aria-label=差异视图] button:first-child').click()")
+    await until(() => js("document.querySelectorAll('.lg-semantic tbody tr').length === 1"),'return to semantic view')
+    assert.deepEqual(fs.readFileSync(config),bytes)
     if(report) {
       const measured=JSON.parse(fs.readFileSync(report,'utf8'))
       measured.removeAfterCloseAttempts=1
+      measured.semanticChanges=1
+      measured.rawTogglePreservedBytes=true
       fs.writeFileSync(report,JSON.stringify(measured,null,2)+'\n')
     }
     console.log('PASS desktop split stage and worktree window, new WebView in '+windowMs.toFixed(1)+' ms')

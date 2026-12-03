@@ -90,6 +90,7 @@ jobs:
           'C:\msys64\mingw64\bin' >> $env:GITHUB_PATH
           "RUSTFLAGS=-C link-self-contained=yes -C linker-flavor=ld.lld -C linker=$linker" >> $env:GITHUB_ENV
       - name: Build the Windows release daemon
+        id: windows-build
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -127,6 +128,10 @@ jobs:
           if ($IsLinux) { python3 tests/verify-offline.py offline-history.json node tests/history-m3.cjs --query $env:LOOMGIT_HISTORY_FIXTURE history.json }
           else { ./tests/verify-offline-windows.ps1 -Report offline-history.json -NodeArgs @('tests/history-m3.cjs','--query',$env:LOOMGIT_HISTORY_FIXTURE,'history.json') }
           exit $LASTEXITCODE
+      - name: Measure 200 Windows Diff requests during fetch
+        if: runner.os == 'Windows' && !inputs.linux_package_only && !cancelled() && steps.windows-build.outcome == 'success'
+        shell: pwsh
+        run: node tests/bench-fetch-matrix.cjs $env:LOOMGIT_DAEMON diff-windows.json
       - name: Archive the Windows verification
         if: runner.os == 'Windows' && always()
         uses: actions/upload-artifact@v4
@@ -137,6 +142,7 @@ jobs:
             history.json
             offline-*.json
             forge.json
+            diff-windows.json
             target/release/loomgit-daemon.exe
       - name: Measure the Linux release under fetch
         if: runner.os == 'Linux' && !inputs.linux_package_only
