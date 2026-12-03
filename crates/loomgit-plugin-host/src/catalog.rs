@@ -178,7 +178,8 @@ fn read_manifest(path: &Path, source: Source, settings: &Settings, plugins: &mut
 
 pub(crate) fn discover(state: &Path, repo: &Path) -> Result<Vec<Plugin>> {
     let settings = settings(state)?;
-    let builtin = basic_toml::from_str(BUILTIN).map_err(|e| e.to_string())?;
+    let parsed: Value = basic_toml::from_str(BUILTIN).map_err(|e| e.to_string())?;
+    let builtin = serde_json::from_value(parsed).map_err(|e| e.to_string())?;
     let mut plugins = vec![make_plugin(builtin, &[], Source::Builtin, state, &settings)?];
     let global = state.join("plugins");
     if global.is_dir() {
@@ -221,7 +222,8 @@ pub fn toggle(state: &Path, repo: &Path, id: &str, enabled: Option<bool>, truste
         pref.trust = value.then_some(plugin.digest);
     }
     let mut file = tempfile::NamedTempFile::new_in(state).map_err(|e| e.to_string())?;
-    serde_json::to_writer(&mut file, &settings).map_err(|e| e.to_string())?;
+    let bytes = serde_json::to_vec(&settings).map_err(|e| e.to_string())?;
+    file.write_all(&bytes).map_err(|e| e.to_string())?;
     file.flush().map_err(|e| e.to_string())?;
     file.persist(state.join("plugins.json")).map_err(|e| e.to_string())?;
     list(state, repo)
