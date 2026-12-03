@@ -367,7 +367,7 @@ pub(super) fn checkout(c: &Client, p: &Value) -> Result<Value> {
                 .tls
                 .bundle
                 .as_ref()
-                .map(|file| format!("http.sslCAInfo={}", file.path().display()));
+                .map(|file| format!("http.sslCAInfo={}", file.display()));
             let mut args = vec![
                 "-c",
                 "gc.auto=0",

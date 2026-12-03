@@ -98,7 +98,7 @@ pub(crate) struct Tls {
     pub ca: Option<String>,
     pub insecure: bool,
     pub proxy: Option<String>,
-    pub bundle: Option<tempfile::NamedTempFile>,
+    pub bundle: Option<tempfile::TempPath>,
     pub trust: String,
 }
 
@@ -163,7 +163,7 @@ impl Tls {
             ca_hash = Some(loomgit_patch::sha256(&bytes));
             let mut file = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
             file.write_all(pem.as_bytes()).map_err(|e| e.to_string())?;
-            bundle = Some(file);
+            bundle = Some(file.into_temp_path());
         }
         let trust =
             loomgit_patch::sha256(json!([ca, ca_hash, insecure, proxy]).to_string().as_bytes());
@@ -261,7 +261,7 @@ pub(crate) fn request(
         )?;
     }
     if let Some(file) = &tls.bundle {
-        option(&mut config, "cacert", &file.path().to_string_lossy())?;
+        option(&mut config, "cacert", &file.to_string_lossy())?;
         // Private CAs may publish no CRL. Schannel still verifies the chain,
         // hostname, dates and every available revocation result.
         #[cfg(windows)]

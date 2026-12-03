@@ -22,19 +22,55 @@ def run(args, cwd=None, data=None):
     return subprocess.run(args, cwd=cwd, input=data, capture_output=True, check=True).stdout
 
 
-def certificate(root):
+@contextlib.contextmanager
+def crl_service():
+    files = {}
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def do_GET(self):
+            data = files.get(self.path)
+            if data is None:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pkix-crl")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}", files
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+def certificate(root, distribution):
+    origin, files = distribution
+    crl_path = "/" + secrets.token_hex(8) + ".crl"
+    (root / "ca-index").write_bytes(b"")
     config = root / "openssl.cnf"
     config.write_text("[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nCN=Local Forge CA\n"
-                      "[ca]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\n"
+                      "[ca]\ndefault_ca=authority\n[authority]\ndatabase=ca-index\ncertificate=ca.pem\n"
+                      "private_key=ca.key\ndefault_md=sha256\ndefault_crl_days=1\n"
+                      "[root_ca]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\n"
                       "[server]\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\n"
-                      "extendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1,DNS:localhost\n")
+                      "extendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1,DNS:localhost\n"
+                      f"crlDistributionPoints=URI:{origin}{crl_path}\n")
     openssl = os.environ.get("OPENSSL", "openssl")
     run([openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-config", str(config),
-         "-extensions", "ca", "-keyout", "ca.key", "-out", "ca.pem"], root)
+         "-extensions", "root_ca", "-keyout", "ca.key", "-out", "ca.pem"], root)
     run([openssl, "req", "-newkey", "rsa:2048", "-nodes", "-config", str(config), "-subj", "/CN=localhost",
          "-keyout", "server.key", "-out", "server.csr"], root)
     run([openssl, "x509", "-req", "-in", "server.csr", "-CA", "ca.pem", "-CAkey", "ca.key",
          "-CAcreateserial", "-days", "1", "-extfile", str(config), "-extensions", "server", "-out", "server.pem"], root)
+    run([openssl, "ca", "-gencrl", "-config", str(config), "-out", "ca.crl.pem"], root)
+    files[crl_path] = run([openssl, "crl", "-in", "ca.crl.pem", "-outform", "DER"], root)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(root / "server.pem", root / "server.key")
     return context
@@ -49,7 +85,7 @@ def forwarding_proxy(forge):
             pass
 
         def do_CONNECT(self):
-            if self.path != f"{endpoint[0]}:{endpoint[1]}" or self.headers.get("Authorization"):
+            if self.path != urlsplit(forge.origin).netloc or self.headers.get("Authorization"):
                 self.send_error(403)
                 return
             tunnels.append(self.path)
@@ -139,7 +175,7 @@ class Forge:
 
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.server.socket = tls.wrap_socket(self.server.socket, server_side=True)
-        self.origin = f"https://127.0.0.1:{self.server.server_port}"
+        self.origin = f"https://localhost:{self.server.server_port}"
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
 
@@ -211,7 +247,7 @@ class Forge:
             if part == "/actions/runs/7/jobs":
                 return 200, {"jobs": [{"id": 8, "name": "test", "conclusion": "failure"}]}
             if part == "/actions/jobs/8/logs":
-                return 302, self.origin + "/logs/signed?sig=test-log"
+                return 302, f"https://127.0.0.1:{self.server.server_port}/logs/signed?sig=test-log"
             if part == "/actions/jobs/8/rerun":
                 return 201, {}
             if part == "/pulls/1/merge":
@@ -318,15 +354,15 @@ def main():
     args=parser.parse_args()
     executable=args.daemon.resolve()
     result={"providers":{}}
-    with tempfile.TemporaryDirectory(prefix="loomgit-forge-") as d:
+    with tempfile.TemporaryDirectory(prefix="loomgit-forge-") as d, crl_service() as distribution:
         root=Path(d)
         binary=root/executable.name
         shutil.copy2(executable,binary)
         result["daemonSha256"]=hashlib.sha256(binary.read_bytes()).hexdigest()
-        ctx=certificate(root)
+        ctx=certificate(root,distribution)
         extra=root/"second-ca"
         extra.mkdir()
-        certificate(extra)
+        certificate(extra,distribution)
         repo,sha,original=init_repo(root)
         state=root/"state"
         env=dict(os.environ, LOOMGIT_STATE_DIR=str(state), LOOMGIT_FORGE_KEY=secrets.token_hex(32),

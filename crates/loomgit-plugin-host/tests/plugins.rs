@@ -228,6 +228,7 @@ fn repository_trust_is_pinned_to_bytes_and_faults_are_isolated() {
     for (body, import, error) in [
         ("(loop $busy (br $busy))", "", "fuel"),
         ("(drop (memory.grow (i32.const 257)))", "", "grow"),
+        ("(drop (i32.load (i32.const 65536)))", "", "bound"),
         ("", r#"(import "clock" "now" (func))"#, "导入"),
     ] {
         fs::write(&wasm, guest(body, import)).unwrap();
