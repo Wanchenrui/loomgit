@@ -1,0 +1,58 @@
+{
+  "version": "0.8.0",
+  "repository": "https://github.com/Wanchenrui/loomgit",
+  "releaseUrl": "https://github.com/Wanchenrui/loomgit/releases/tag/v0.8.0",
+  "releaseId": 467660750,
+  "publishedAt": "2026-12-03T11:44:07Z",
+  "verifiedAtUtc": "2026-12-03T11:44:42.688841+00:00",
+  "tagCommit": "7184b918c8b0e874b5bf17d9697ddaafc0e68d9e",
+  "productCommit": "13f0886c48943e0d5c686ee6a19c92e0d8845209",
+  "latest": true,
+  "draft": false,
+  "prerelease": false,
+  "downloadedCount": 5,
+  "verifiedCount": 5,
+  "localDownloadDirectory": "C:\\Users\\MWSX0003\\AppData\\Local\\LoomGitBuild\\m4-qa\\release-download-467660750",
+  "assets": [
+    {
+      "name": "loomgit-daemon.exe",
+      "bytes": 7155200,
+      "sha256": "f7d56340254f8b1398de8ce418da29b23de9af44022b92814ecc51aaaa86b006",
+      "githubDigest": "sha256:f7d56340254f8b1398de8ce418da29b23de9af44022b92814ecc51aaaa86b006",
+      "identicalToLocal": true,
+      "assetId": 826938607
+    },
+    {
+      "name": "LoomGit_0.8.0_x64-setup.exe",
+      "bytes": 4779925,
+      "sha256": "3f954dad278212c81306ec0da13c6aaaba974a6aa96433e2e94581f658e46f4e",
+      "githubDigest": "sha256:3f954dad278212c81306ec0da13c6aaaba974a6aa96433e2e94581f658e46f4e",
+      "identicalToLocal": true,
+      "assetId": 826938618
+    },
+    {
+      "name": "loomgit-vscode-0.8.0.vsix",
+      "bytes": 4087697,
+      "sha256": "8242ca012a8b386e25a33e977d3dac3623802635521eb5d6de28e913c7414b05",
+      "githubDigest": "sha256:8242ca012a8b386e25a33e977d3dac3623802635521eb5d6de28e913c7414b05",
+      "identicalToLocal": true,
+      "assetId": 826938632
+    },
+    {
+      "name": "loomgit-eclipse-p2-0.8.0.zip",
+      "bytes": 7980798,
+      "sha256": "7d4c4667313c6a34fd24d73ff7b053e9d1ed3b09542089e3d7f6ddc380800a81",
+      "githubDigest": "sha256:7d4c4667313c6a34fd24d73ff7b053e9d1ed3b09542089e3d7f6ddc380800a81",
+      "identicalToLocal": true,
+      "assetId": 826938625
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "bytes": 366,
+      "sha256": "708edec14fb26dcf32560b42013c19494b28ca2987d9dc111879a049a4edb7b4",
+      "githubDigest": "sha256:708edec14fb26dcf32560b42013c19494b28ca2987d9dc111879a049a4edb7b4",
+      "identicalToLocal": true,
+      "assetId": 826938621
+    }
+  ]
+}
