@@ -63,6 +63,7 @@ jobs:
           stat --format='Full musl ELF: %s bytes' "$daemon"
           size -A "$daemon"
           python3 tests/measure-plugin-size.py "$daemon" "$RUNNER_TEMP/loomgit-daemon" plugin-size.json
+          python3 tests/measure-plugin-components.py "$daemon"
           echo "LOOMGIT_DAEMON=$RUNNER_TEMP/loomgit-daemon" >> "$GITHUB_ENV"
       - name: Save Linux release compiler cache
         if: runner.os == 'Linux' && steps.linux-cache.outputs.cache-hit != 'true'
