@@ -6,7 +6,7 @@ use catalog::{discover, Plugin};
 use regex::Regex;
 use sandbox::Sandbox;
 use serde_json::{json, Value};
-use std::{cmp::Ordering, collections::{BTreeMap, BTreeSet}, path::Path, sync::OnceLock};
+use std::{cmp::Ordering, collections::BTreeMap, path::Path, sync::OnceLock};
 
 type Result<T> = std::result::Result<T, String>;
 type Key = (String, String);
@@ -94,10 +94,11 @@ pub fn inspect_diff(state: &Path, repo: &Path, path: &str, before: &[u8], after:
     let (raw_before, raw_after) = (decode(before)?, decode(after)?);
     let old = normalize(&plugin, path, &raw_before)?;
     let new = normalize(&plugin, path, &raw_after)?;
-    let mut keys = old.keys().chain(new.keys()).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>();
-    keys.sort_by(|a,b| a.0.cmp(&b.0).then_with(|| natural(&a.1,&b.1)));
+    let mut keys = old.keys().chain(new.keys()).collect::<Vec<_>>();
+    keys.sort_unstable_by(|a,b| a.0.cmp(&b.0).then_with(|| natural(&a.1,&b.1)));
+    keys.dedup();
     let (mut norm_before, mut norm_after) = (String::new(), String::new());
-    let mut groups = BTreeMap::<&str, Vec<Value>>::new();
+    let mut groups = Vec::<(&str, Vec<Value>)>::new();
     for key in keys {
         let (a,b) = (old.get(key),new.get(key));
         for (values, text) in [(a, &mut norm_before),(b,&mut norm_after)] {
@@ -107,7 +108,8 @@ pub fn inspect_diff(state: &Path, repo: &Path, path: &str, before: &[u8], after:
         }
         if a != b {
             let kind = match (a,b) { (None,_) => "added", (_,None) => "removed", _ => "modified" };
-            groups.entry(&key.0).or_default().push(json!({"key":key.1,"kind":kind,
+            if groups.last().map(|g| g.0) != Some(key.0.as_str()) { groups.push((&key.0, Vec::new())); }
+            groups.last_mut().unwrap().1.push(json!({"key":key.1,"kind":kind,
                 "old":a.map(|v|v.join("\n")), "new":b.map(|v|v.join("\n"))}));
         }
     }
