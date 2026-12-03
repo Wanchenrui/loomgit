@@ -11,7 +11,7 @@ use std::{
 };
 
 const BUILTIN: &str = include_str!("../../../packages/plugin-embedded-diff/plugin.toml");
-const MODULE: &[u8] = include_bytes!("../../../packages/plugin-embedded-diff/embedded-diff.wasm");
+const MODULE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/embedded-diff.deflate"));
 const MAX_MANIFEST: usize = 128 * 1024;
 const MAX_MODULE: usize = 2 * 1024 * 1024;
 
@@ -102,7 +102,12 @@ impl Plugin {
         if !self.trusted || !self.enabled { return Err("插件未启用或未经信任。".into()); }
         static SANDBOX: OnceLock<Result<Sandbox>> = OnceLock::new();
         if self.source == Source::Builtin {
-            SANDBOX.get_or_init(|| Sandbox::compile(MODULE)).as_ref().map_err(String::clone)?
+            SANDBOX.get_or_init(|| {
+                let start = b"LoomGit embedded-diff\x00".len() + 8;
+                let bytes = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(&MODULE[start..], MAX_MODULE)
+                    .map_err(|_| "内置插件压缩数据无效".to_string())?;
+                Sandbox::compile(&bytes)
+            }).as_ref().map_err(String::clone)?
                 .invoke(export, input, 100_000_000)
         } else {
             Sandbox::compile(self.wasm.as_deref().ok_or("未声明 wasm 模块")?)?
@@ -151,7 +156,7 @@ fn read_manifest(path: &Path, source: Source, settings: &Settings, plugins: &mut
     let parsed: Value = if path.extension().and_then(|s| s.to_str()) == Some("json") {
         serde_json::from_str(s).map_err(|e| e.to_string())?
     } else {
-        toml::from_str(s).map_err(|e| e.to_string())?
+        basic_toml::from_str(s).map_err(|e| e.to_string())?
     };
     let entries = parsed.get("plugins").and_then(Value::as_array).map(Vec::as_slice)
         .unwrap_or_else(|| std::slice::from_ref(&parsed));
@@ -167,7 +172,7 @@ fn read_manifest(path: &Path, source: Source, settings: &Settings, plugins: &mut
 
 pub(crate) fn discover(state: &Path, repo: &Path) -> Result<Vec<Plugin>> {
     let settings = settings(state)?;
-    let builtin = toml::from_str(BUILTIN).map_err(|e| e.to_string())?;
+    let builtin = basic_toml::from_str(BUILTIN).map_err(|e| e.to_string())?;
     let mut plugins = vec![make_plugin(builtin, &[], Source::Builtin, state, &settings)?];
     let global = state.join("plugins");
     if global.is_dir() {

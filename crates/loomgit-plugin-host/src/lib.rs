@@ -26,11 +26,11 @@ pub fn matches_path(state: &Path, repo: &Path, path: &str) -> Result<bool> {
 
 fn decode(bytes: &[u8]) -> Result<String> {
     if bytes.len() > sandbox::MEMORY / 4 { return Err("插件输入超出上限。".into()); }
-    static ENCODING: OnceLock<regex::bytes::Regex> = OnceLock::new();
-    let declaration = ENCODING.get_or_init(|| regex::bytes::Regex::new(
-        r#"(?i-u)^\s*<\?xml[^?>]*\bencoding\s*=\s*["']([a-z0-9_.-]+)["']"#).unwrap());
-    let declared = declaration.captures(&bytes[..bytes.len().min(256)])
-        .and_then(|c| std::str::from_utf8(c.get(1)?.as_bytes()).ok());
+    static ENCODING: OnceLock<Regex> = OnceLock::new();
+    let declaration = ENCODING.get_or_init(|| Regex::new(
+        r#"(?i)^\s*<\?xml[^?>]*\bencoding\s*=\s*["']([a-z0-9_.-]+)["']"#).unwrap());
+    let header = String::from_utf8_lossy(&bytes[..bytes.len().min(256)]);
+    let declared = declaration.captures(&header).and_then(|c| c.get(1)).map(|s| s.as_str());
     let encoding = loomgit_patch::encoding(bytes, declared)?;
     encoding.decode_without_bom_handling_and_without_replacement(bytes)
         .map(|s| s.into_owned()).ok_or_else(|| "配置文件编码与原始字节不匹配。".into())
