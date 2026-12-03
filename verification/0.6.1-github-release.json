@@ -1,0 +1,53 @@
+{
+  "version": "0.6.1",
+  "repository": "Wanchenrui/loomgit",
+  "releaseId": 467384689,
+  "url": "https://github.com/Wanchenrui/loomgit/releases/tag/v0.6.1",
+  "latest": true,
+  "tagCommit": "b28d4e397c7e6e4b6deef23f63333faa3750df55",
+  "sourceCommit": "e6ae7e78bf4b1bb6ae86eaaac855f8969f00855a",
+  "publishedAt": "2026-12-03T07:25:29Z",
+  "verifiedAt": "2026-12-03T07:27:11.014223+00:00",
+  "downloadedAssets": [
+    {
+      "name": "loomgit-daemon.exe",
+      "bytes": 7585792,
+      "downloadSha256": "59c164979dcb47884e69374bd96b04018bf74ccb36255bff8272f067d20a7f50",
+      "matchesLocal": true,
+      "assetId": 826057782,
+      "url": "https://github.com/Wanchenrui/loomgit/releases/download/v0.6.1/loomgit-daemon.exe"
+    },
+    {
+      "name": "loomgit-eclipse-p2-0.6.1.zip",
+      "bytes": 7675913,
+      "downloadSha256": "a66f009cfb42a9b9805db31dee468ca05a9b61cd2afe50a7cbc584aeb28d97c1",
+      "matchesLocal": true,
+      "assetId": 826057760,
+      "url": "https://github.com/Wanchenrui/loomgit/releases/download/v0.6.1/loomgit-eclipse-p2-0.6.1.zip"
+    },
+    {
+      "name": "loomgit-vscode-0.6.1.vsix",
+      "bytes": 4101468,
+      "downloadSha256": "effafaa93c3bfe4c9d0f30302d72ca279af9fd88169af03496b8b94a2ace6d5f",
+      "matchesLocal": true,
+      "assetId": 826057781,
+      "url": "https://github.com/Wanchenrui/loomgit/releases/download/v0.6.1/loomgit-vscode-0.6.1.vsix"
+    },
+    {
+      "name": "LoomGit_0.6.1_x64-setup.exe",
+      "bytes": 4475400,
+      "downloadSha256": "da3063c75719265f3e84dc74043f5a19d16284ac7b146c1930c5f63f15cd045b",
+      "matchesLocal": true,
+      "assetId": 826057778,
+      "url": "https://github.com/Wanchenrui/loomgit/releases/download/v0.6.1/LoomGit_0.6.1_x64-setup.exe"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "bytes": 366,
+      "downloadSha256": "155cf722f0eb403834ac2fd3ea5d1aa529e7d0aee195b5a963c2b109880d1337",
+      "matchesLocal": true,
+      "assetId": 826057761,
+      "url": "https://github.com/Wanchenrui/loomgit/releases/download/v0.6.1/SHA256SUMS.txt"
+    }
+  ]
+}
