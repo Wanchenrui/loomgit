@@ -44,6 +44,12 @@ jobs:
           "$daemon" --version
           test "$(stat -c %s "$daemon")" -lt 8000000
           echo "LOOMGIT_DAEMON=$daemon" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: loomgit-linux-x64
+          retention-days: 1
+          path: target/x86_64-unknown-linux-musl/release/loomgit-daemon
       - name: Build the Windows release daemon
         if: runner.os == 'Windows'
         shell: pwsh
@@ -80,9 +86,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Linux'
         with:
-          name: loomgit-linux-x64
+          name: loomgit-linux-verification
           retention-days: 1
           path: |
-            target/x86_64-unknown-linux-musl/release/loomgit-daemon
             history.json
             diff-*.json

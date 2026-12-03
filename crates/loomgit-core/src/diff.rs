@@ -260,6 +260,12 @@ fn tracked_patch(repo: &Repository, name: &str, expanded: bool) -> Option<Value>
     };
     use std::{io::Read, sync::Arc};
     const MAX: u64 = 1024 * 1024;
+    if !std::path::Path::new(name)
+        .components()
+        .all(|c| matches!(c, std::path::Component::Normal(_)))
+    {
+        return None;
+    }
     if name
         .bytes()
         .any(|c| c.is_ascii_control() || matches!(c, b'"' | b'\\'))
@@ -274,7 +280,7 @@ fn tracked_patch(repo: &Repository, name: &str, expanded: bool) -> Option<Value>
             *start = now;
         }
     };
-    let (native, index) = repo.indexed().ok()?;
+    let (native, index, check_attrs) = repo.indexed(name).ok()?;
     mark("repository");
     let path = name.as_bytes().as_bstr();
     let entry = index.entry_by_path_and_stage(path, Stage::Unconflicted)?;
@@ -304,7 +310,7 @@ fn tracked_patch(repo: &Repository, name: &str, expanded: bool) -> Option<Value>
     }
     mark("open-file");
     let mut eol_attrs = None;
-    if has_attribute_files(&native, &index, name) {
+    if check_attrs {
         let mut attrs = native
             .attributes_only(&index, Source::WorktreeThenIdMapping)
             .ok()?;
@@ -403,7 +409,13 @@ fn tracked_patch(repo: &Repository, name: &str, expanded: bool) -> Option<Value>
         "diff --git a/{name} b/{name}\nindex {}..{id} {mode}\n--- a/{name}\n+++ b/{name}\n",
         entry.id
     );
-    text.push_str(std::str::from_utf8(&hunks).ok()?);
+    for line in std::str::from_utf8(&hunks).ok()?.split_inclusive('\n') {
+        if line.starts_with("@@ ") {
+            text.push_str(&line.replace(",1 ", " "));
+        } else {
+            text.push_str(line);
+        }
+    }
     mark("compare");
     let mut value = preview(&text, expanded, false);
     value["encoding"] = json!(if bom { "UTF-8-BOM" } else { "UTF-8" });
@@ -411,42 +423,6 @@ fn tracked_patch(repo: &Repository, name: &str, expanded: bool) -> Option<Value>
     value["eol"] = json!(eol);
     value["binary"] = json!(false);
     Some(value)
-}
-
-fn has_attribute_files(native: &gix::Repository, index: &gix::index::File, name: &str) -> bool {
-    use gix::{attrs::Source, bstr::ByteSlice};
-    use std::path::Path;
-    let present = |path: &Path| path.try_exists().unwrap_or(true);
-    let permissions = &native.open_options().permissions.attributes;
-    for (enabled, source) in [
-        (permissions.git_binary, Source::GitInstallation),
-        (permissions.system, Source::System),
-    ] {
-        if enabled
-            && source
-                .storage_location(&mut gix::path::env::var)
-                .is_some_and(|p| present(&p))
-        {
-            return true;
-        }
-    }
-    let config = native.config_snapshot();
-    let global = match config.trusted_path("core.attributesFile") {
-        Some(Ok(p)) => Some(p),
-        Some(Err(_)) => return true,
-        None if permissions.git => Source::Git.storage_location(&mut gix::path::env::var),
-        None => None,
-    };
-    if global.is_some_and(|p| present(&p)) || present(&native.common_dir().join("info/attributes"))
-    {
-        return true;
-    }
-    let root = native.workdir().unwrap_or(native.git_dir());
-    Path::new(name).ancestors().skip(1).any(|dir| {
-        let attr = dir.join(".gitattributes");
-        let key = gix::path::to_unix_separators_on_windows(gix::path::into_bstr(&attr));
-        present(&root.join(&attr)) || index.entry_by_path(key.as_bstr()).is_some()
-    })
 }
 
 #[cfg(windows)]

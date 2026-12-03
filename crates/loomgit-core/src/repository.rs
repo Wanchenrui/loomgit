@@ -72,11 +72,14 @@ impl Repository {
             .native(refresh)
     }
 
-    pub(crate) fn indexed(&self) -> Result<(gix::Repository, Arc<gix::index::File>)> {
+    pub(crate) fn indexed(
+        &self,
+        name: &str,
+    ) -> Result<(gix::Repository, Arc<gix::index::File>, bool)> {
         self.reads
             .lock()
             .map_err(|_| "仓库读取会话不可用。")?
-            .indexed()
+            .indexed(name)
     }
 
     pub fn with_write<T>(&self, action: impl FnOnce() -> Result<T>) -> Result<T> {
