@@ -68,12 +68,16 @@ def verify(folder):
     assert (linux_dir / "loomgit-daemon").read_bytes() == linux
     verify_sums(folder, files)
     verify_sums(linux_dir, {"loomgit-daemon": linux})
-    packages = {p["name"] for p in tomllib.loads((root / "Cargo.lock").read_text("utf-8"))["package"]}
-    for manifest in ("package.json", "apps/desktop-tauri/package.json", "packages/ui-kit/package.json",
-                     "extensions/web/package.json", "extensions/vscode/package.json"):
-        packages.update(json.loads((root / manifest).read_text("utf-8")).get("dependencies", {}))
+    packages = set()
+    for lock in ("Cargo.lock", "packages/plugin-embedded-diff/Cargo.lock"):
+        packages.update(p["name"] for p in tomllib.loads((root / lock).read_text("utf-8"))["package"])
+    pnpm = (root / "pnpm-lock.yaml").read_text("utf-8").split("\npackages:\n", 1)[1].split("\nsnapshots:", 1)[0]
+    for entry in re.findall(r"^  (\S.*):$", pnpm, re.M):
+        packages.add(entry.strip("'\"").rsplit("@", 1)[0])
+    legacy = json.loads((root / "app/package-lock.json").read_text("utf-8"))["packages"]
+    packages.update(name.rsplit("node_modules/", 1)[-1] for name in legacy if name)
     ai = sorted(p for p in packages if re.search(
-        r"(^|[-/@_])(openai|anthropic|ollama|langchain|llama|candle|transformers|hf-hub|onnxruntime)([-/@_]|$)", p, re.I))
+        r"^ai$|(^|[-/@_])(ai-sdk|openai|anthropic|ollama|langchain|llama|candle|transformers|hf-hub|onnxruntime)([-/@_]|$)", p, re.I))
     assert not ai, ai
     return {"version": "0.8.0", "embeddedPluginSha256": digest(wasm), "aiDependencies": ai, "dependencyNamesChecked": len(packages), "assets": {name: {"bytes": len(data), "sha256": digest(data)}
             for name, data in files.items()}, "p2LinuxDaemon": {"bytes": len(linux), "sha256": digest(linux)},

@@ -109,7 +109,7 @@ jobs:
         shell: pwsh
         run: |
           if ($IsLinux) { python3 tests/verify-offline.py offline-native.json node tests/run-native.cjs }
-          else { node tests/run-native.cjs }
+          else { ./tests/verify-offline-windows.ps1 -Report offline-native.json -NodeArgs @('tests/run-native.cjs') }
           exit $LASTEXITCODE
       - name: Exercise self-signed GitHub and GitLab HTTPS
         if: ${{ !inputs.linux_package_only }}
@@ -125,8 +125,19 @@ jobs:
           cargo test --locked -p loomgit-core --lib first_page_phases -- --ignored
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if ($IsLinux) { python3 tests/verify-offline.py offline-history.json node tests/history-m3.cjs --query $env:LOOMGIT_HISTORY_FIXTURE history.json }
-          else { node tests/history-m3.cjs --query $env:LOOMGIT_HISTORY_FIXTURE history.json }
+          else { ./tests/verify-offline-windows.ps1 -Report offline-history.json -NodeArgs @('tests/history-m3.cjs','--query',$env:LOOMGIT_HISTORY_FIXTURE,'history.json') }
           exit $LASTEXITCODE
+      - name: Archive the Windows verification
+        if: runner.os == 'Windows' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: loomgit-windows-verification
+          retention-days: 1
+          path: |
+            history.json
+            offline-*.json
+            forge.json
+            target/release/loomgit-daemon.exe
       - name: Measure the Linux release under fetch
         if: runner.os == 'Linux' && !inputs.linux_package_only
         env:

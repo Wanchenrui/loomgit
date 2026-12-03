@@ -171,9 +171,7 @@ impl Response {
             return Err(format!(
                 "Forge HTTP {}: {}",
                 self.status,
-                message.chars()
-                    .take(2000)
-                    .collect::<String>()
+                message.chars().take(2000).collect::<String>()
             ));
         }
         Ok(self)

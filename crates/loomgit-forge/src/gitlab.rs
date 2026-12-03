@@ -6,7 +6,8 @@ fn approvals(c: &Client, path: &str) -> Result<Value> {
     // CE returns approved_by without rule counts. Detailed approval rules
     // are available only on instances advertising those EE requirements.
     let rules = if summary["has_approval_rules"] == true
-        || summary["approvals_required"].as_u64().unwrap_or(0) > 0 {
+        || summary["approvals_required"].as_u64().unwrap_or(0) > 0
+    {
         c.maybe(&format!("{path}/approval_state"))?
     } else {
         Value::Null

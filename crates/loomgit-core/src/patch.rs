@@ -326,8 +326,25 @@ fn options(req: &Value) -> Result<(usize, bool)> {
 }
 
 impl Repository {
-    pub fn structured_diff_bytes(&self, kind: &str, path: &str) -> Result<(Vec<u8>, Vec<u8>)> {
+    pub fn structured_diff_bytes(&self, request: &Value, kind: &str, path: &str) -> Result<(Vec<u8>, Vec<u8>)> {
         let native = self.native(false)?;
+        if kind == "commit" {
+            let hash = request["hash"].as_str().ok_or("提交哈希无效。")?;
+            let id = gix::ObjectId::from_hex(hash.as_bytes()).map_err(|e| e.to_string())?;
+            let commit = native.find_commit(id).map_err(|e| e.to_string())?;
+            let tree = commit.tree().map_err(|e| e.to_string())?;
+            let after = io::tree_entry(&native, &tree, path)?;
+            let before = match commit.parent_ids().next() {
+                Some(parent) => {
+                    let parent = native.find_commit(parent.detach()).map_err(|e| e.to_string())?;
+                    let tree = parent.tree().map_err(|e| e.to_string())?;
+                    let name = request["originalPath"].as_str().unwrap_or(path);
+                    io::tree_entry(&native, &tree, name)?.bytes
+                }
+                None => Vec::new(),
+            };
+            return Ok((before, after.bytes));
+        }
         let index = io::index(&native, path)?;
         match kind {
             "staged" => Ok((io::head(&native, path)?.bytes, index.bytes)),

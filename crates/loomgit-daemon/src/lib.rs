@@ -230,7 +230,7 @@ impl Service {
     }
 
     fn structured_diff(&self, repo: &Repository, request: &Value) -> Result<Option<Value>, String> {
-        let (Some(kind @ ("worktree" | "staged" | "combined")), Some(path)) =
+        let (Some(kind @ ("worktree" | "staged" | "combined" | "commit")), Some(path)) =
             (request["kind"].as_str(), request["path"].as_str())
         else {
             return Ok(None);
@@ -239,7 +239,7 @@ impl Service {
         if !loomgit_plugin_host::matches_path(&state, &repo.cwd, path)? {
             return Ok(None);
         }
-        let (before, after) = repo.structured_diff_bytes(kind, path)?;
+        let (before, after) = repo.structured_diff_bytes(request, kind, path)?;
         loomgit_plugin_host::inspect_diff(&state, &repo.cwd, path, &before, &after)
     }
 
@@ -355,28 +355,51 @@ impl Service {
                 }
                 Ok(diff)
             }
-            "plugin.inspectDiff" => self.structured_diff(&repo, field("request")?)
+            "plugin.inspectDiff" => self
+                .structured_diff(&repo, field("request")?)
                 .map(|value| value.unwrap_or(Value::Null)),
             "plugin.list" => loomgit_plugin_host::list(&recent::directory()?, &repo.cwd),
             "plugin.toggle" => {
-                let boolean = |key: &str| params.get(key).map(|v| {
-                    v.as_bool().ok_or_else(|| Error::params(format!("{key} 必须是布尔值。")))
-                }).transpose();
-                loomgit_plugin_host::toggle(&recent::directory()?, &repo.cwd, string("id")?,
-                    boolean("enabled")?, boolean("trusted")?)
+                let boolean = |key: &str| {
+                    params
+                        .get(key)
+                        .map(|v| {
+                            v.as_bool()
+                                .ok_or_else(|| Error::params(format!("{key} 必须是布尔值。")))
+                        })
+                        .transpose()
+                };
+                loomgit_plugin_host::toggle(
+                    &recent::directory()?,
+                    &repo.cwd,
+                    string("id")?,
+                    boolean("enabled")?,
+                    boolean("trusted")?,
+                )
             }
-            "plugin.recipe" => loomgit_plugin_host::recipe(&recent::directory()?, &repo.cwd,
-                string("id")?, &params["input"]),
+            "plugin.recipe" => loomgit_plugin_host::recipe(
+                &recent::directory()?,
+                &repo.cwd,
+                string("id")?,
+                &params["input"],
+            ),
             "forge.pluginRequest" => {
                 let state = recent::directory()?;
-                let (domains, request) = loomgit_plugin_host::forge_request(&state, &repo.cwd,
-                    string("id")?, &params["input"])?;
+                let (domains, request) = loomgit_plugin_host::forge_request(
+                    &state,
+                    &repo.cwd,
+                    string("id")?,
+                    &params["input"],
+                )?;
                 loomgit_forge::plugin_http(&repo.cwd, &state, &domains, &request)
             }
             method if method.starts_with("forge.") => {
                 let state = recent::directory()?;
                 let run = || loomgit_forge::dispatch(&repo.cwd, &state, method, params);
-                if matches!(method, "forge.applySuggestion" | "forge.checkoutRequest" | "forge.syncStack") {
+                if matches!(
+                    method,
+                    "forge.applySuggestion" | "forge.checkoutRequest" | "forge.syncStack"
+                ) {
                     repo.with_write(run)
                 } else {
                     run()
@@ -405,7 +428,11 @@ impl Service {
                 let target = repo.linked_worktree(string("path")?)?;
                 let owner = if target == repo.cwd && repo.git_dir != repo.common_dir {
                     let trees = repo.asset("worktree.list", params)?;
-                    Arc::new(Repository::open(trees[0]["path"].as_str().ok_or_else(|| Error::params("主工作树不可用。"))?)?)
+                    Arc::new(Repository::open(
+                        trees[0]["path"]
+                            .as_str()
+                            .ok_or_else(|| Error::params("主工作树不可用。"))?,
+                    )?)
                 } else {
                     repo.clone()
                 };

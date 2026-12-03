@@ -78,6 +78,10 @@ test('M4 packaged plugin normalizes IOC and encoded project XML through live std
   }
   r.git('add','board.ioc')
   assert.deepEqual(changes(await r.diff('board.ioc','plugin.inspectDiff','staged')),changes(diff))
+  r.git('commit','-qm','change pins and clocks')
+  const hash = r.git('rev-parse','HEAD').toString().trim()
+  const historical = await r.call('repository.diff',{request:{kind:'commit',hash,path:'board.ioc'}})
+  assert.deepEqual(changes(historical.structured),changes(diff))
   await r.call('plugin.toggle',{id:diff.pluginId,enabled:false})
   assert.equal(await r.diff('board.ioc','plugin.inspectDiff','staged'),null)
 })

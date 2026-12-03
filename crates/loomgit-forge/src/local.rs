@@ -308,27 +308,53 @@ pub(super) fn checkout(c: &Client, p: &Value) -> Result<Value> {
     let id = ident(p, "id")?;
     let req = c.summary(&c.get(&c.req_path(id))?);
     let reviewed = sha(&req)?;
-    if let Some(expected)=p["sha"].as_str() {
-        if expected!=reviewed {return Err("Review head changed. Refresh request.".into());}
+    if let Some(expected) = p["sha"].as_str() {
+        if expected != reviewed {
+            return Err("Review head changed. Refresh request.".into());
+        }
     }
-    let commit=format!("{reviewed}^{{commit}}");
-    if git(c.cwd,&["cat-file","-e",&commit]).is_err(){
-        use base64::{engine::general_purpose::STANDARD,Engine as _};
-        let source=if c.gh(){format!("refs/pull/{id}/head")}else{format!("refs/merge-requests/{id}/head")};
-        let target=format!("refs/loomgit/reviews/{}/{id}",loomgit_patch::sha256(format!("{}/{}",c.origin,c.project).as_bytes()));
-        let refspec=format!("+{source}:{target}");
-        let url=git(c.cwd,&["remote","get-url","--",&c.remote])?;
-        let mut args=vec!["-c","gc.auto=0","-c","http.followRedirects=false"];
+    let commit = format!("{reviewed}^{{commit}}");
+    if git(c.cwd, &["cat-file", "-e", &commit]).is_err() {
+        use base64::{engine::general_purpose::STANDARD, Engine as _};
+        let source = if c.gh() {
+            format!("refs/pull/{id}/head")
+        } else {
+            format!("refs/merge-requests/{id}/head")
+        };
+        let target = format!(
+            "refs/loomgit/reviews/{}/{id}",
+            loomgit_patch::sha256(format!("{}/{}", c.origin, c.project).as_bytes())
+        );
+        let refspec = format!("+{source}:{target}");
+        let url = git(c.cwd, &["remote", "get-url", "--", &c.remote])?;
+        let mut args = vec!["-c", "gc.auto=0", "-c", "http.followRedirects=false"];
         // Pass the scoped header by environment so the token never enters argv.
-        let scope=format!("--config-env=http.{}/.extraHeader=LOOMGIT_FORGE_HTTP",c.origin);
-        let header=if !c.token.is_empty() && url.starts_with("https://") {
-            let account=if c.gh(){"x-access-token"}else{"oauth2"};
+        let scope = format!(
+            "--config-env=http.{}/.extraHeader=LOOMGIT_FORGE_HTTP",
+            c.origin
+        );
+        let header = if !c.token.is_empty() && url.starts_with("https://") {
+            let account = if c.gh() { "x-access-token" } else { "oauth2" };
             args.push(&scope);
-            Some(format!("Authorization: Basic {}",STANDARD.encode(format!("{account}:{}",c.token))))
-        }else{None};
-        args.extend(["fetch","--no-tags","--no-write-fetch-head","--",&c.remote,&refspec]);
-        git_env(c.cwd,&args,header.as_deref())?;
-        if git(c.cwd,&["rev-parse","--verify",&target])?!=reviewed {return Err("Review head changed. Refresh request.".into());}
+            Some(format!(
+                "Authorization: Basic {}",
+                STANDARD.encode(format!("{account}:{}", c.token))
+            ))
+        } else {
+            None
+        };
+        args.extend([
+            "fetch",
+            "--no-tags",
+            "--no-write-fetch-head",
+            "--",
+            &c.remote,
+            &refspec,
+        ]);
+        git_env(c.cwd, &args, header.as_deref())?;
+        if git(c.cwd, &["rev-parse", "--verify", &target])? != reviewed {
+            return Err("Review head changed. Refresh request.".into());
+        }
     }
     Ok(json!({"ref":reviewed,"sha":reviewed}))
 }

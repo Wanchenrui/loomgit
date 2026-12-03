@@ -2,8 +2,7 @@ use super::*;
 use local::{checks, clean_log, suggestion};
 use std::collections::{BTreeMap, BTreeSet};
 
-const THREAD_FIELDS: &str =
-    "id databaseId body author{login} commit{oid}";
+const THREAD_FIELDS: &str = "id databaseId body author{login} commit{oid}";
 fn threads(c: &Client, id: u64) -> Result<Vec<Value>> {
     let (owner, name) = c
         .project

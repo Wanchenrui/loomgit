@@ -159,7 +159,7 @@
   .lg-top-actions span, .lg-top-actions kbd, .lg-brand > span { display: none; }
   .lg-brand { padding-right: 10px; }
   .lg-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(176px, 39%) minmax(0, 1fr); }
-  .lg-stack { border-right: 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .lg-stack { border-right: 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr); }
   .lg-stack > h1 { display: none; }
   .lg-group, .lg-group.is-open { display: contents; }
   .lg-group .lg-group-button { grid-row: 1; flex-direction: column; padding: 6px 2px; gap: 2px; min-height: 44px; }
