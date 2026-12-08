@@ -75,6 +75,7 @@ export function useRepository(client: WorkbenchClient, initialPath?: string) {
       const input = {repoPath: repo.path, expected: checkoutFor(repo), ...params}
       if (!['plan.execute','recovery.rollback','rebase.execute','rebase.absorb','commit.extractPatch','sequencer.continue','sequencer.skip','sequencer.abort'].includes(method)) {
         const reply = await client.request<Snapshot>(method, input)
+        if (method === 'oplog.undo') await readRecords(repo.path, epoch)
         let openError = ''
         if (method==='worktree.add' && params.openInHost) {
           try { await client.request('host.openWorktree',{repoPath:repo.path,path:reply.path}) }

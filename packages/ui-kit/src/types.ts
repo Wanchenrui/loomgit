@@ -9,7 +9,11 @@ export function protectionDetail(check: ProtectionCheck) {
   if ('branch' in value) return result + ' / ' + value.branch
   return result
 }
+export type SourceLocation = {path: string; startLine?: number; endLine?: number; commit?: string}
+export type DraftStep = Pick<PlanStep, 'operation' | 'params'>
 export interface WorkbenchClient {
+  editor?: boolean
+  languageModel?: boolean
   subscribe?(listener: (method: string, params: Record<string, unknown>) => void): () => void
   request<T>(method: string, params: Record<string, unknown>): Promise<T>
 }

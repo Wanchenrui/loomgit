@@ -44,54 +44,79 @@ def verify_guest(binary, expected):
 
 
 def verify(folder, installed_desktop=None):
-    names = ("loomgit-daemon.exe", "LoomGit_0.8.0_x64-setup.exe",
-             "loomgit-vscode-0.8.0.vsix", "loomgit-eclipse-p2-0.8.0.zip")
+    names = ("loomgit-daemon.exe", "LoomGit_0.9.0_x64-setup.exe",
+             "loomgit-vscode-0.9.0.vsix", "loomgit-eclipse-p2-0.9.0.zip")
     files = {name: (folder / name).read_bytes() for name in names}
     win, desktop, vsix, site = files.values()
+    addon = "loomgit-plugin-ai-0.9.0.zip"
+    files[addon] = (folder / addon).read_bytes()
+    with zipfile.ZipFile(io.BytesIO(files[addon])) as optional:
+        assert set(optional.namelist()) == {"plugin.toml", "plugin-ai.wasm", "README.md"}
+        guest = optional.read("plugin-ai.wasm")
+        assert guest.startswith(b"\0asm") and len(guest) > 8
+    def isolated(data):
+        assert b"plugin-ai.wasm" not in data and guest not in data
+        if data.startswith(b"PK\x03\x04"):
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                for entry in archive.namelist():
+                    isolated(archive.read(entry))
+    for name in names:
+        isolated(files[name])
     root = Path(__file__).resolve().parents[1]
     wasm = (root / "packages/plugin-embedded-diff/embedded-diff.wasm").read_bytes()
     assert wasm.startswith(b"\0asm")
     verify_guest(win, wasm)
     if installed_desktop:
+        isolated(installed_desktop.read_bytes())
         verify_guest(installed_desktop.read_bytes(), wasm)
     assert win[:2] == desktop[:2] == b"MZ"
-    assert b"loomgit-daemon 0.8.0" in win and len(win) < 8_000_000
+    assert b"loomgit-daemon 0.9.0" in win and len(win) < 8_000_000
     with zipfile.ZipFile(io.BytesIO(vsix)) as extension:
-        assert json.loads(extension.read("extension/package.json"))["version"] == "0.8.0"
-        assert embedded(extension, "/loomgit-daemon.exe") == win
+        assert json.loads(extension.read("extension/package.json"))["version"] == "0.9.0"
+        assert extension.read("extension/bin/win32-x64/loomgit-daemon.exe") == win
+        assert json.loads(extension.read("extension/package.json"))["extensionKind"] == ["workspace"]
+        linux_item = extension.getinfo("extension/bin/linux-x64/loomgit-daemon")
+        assert linux_item.create_system == 3 and (linux_item.external_attr >> 16) & 0o777 == 0o755
+        vsix_linux = extension.read(linux_item)
     classes = {}
     dependency_majors = {}
     with zipfile.ZipFile(io.BytesIO(site)) as repository:
         with zipfile.ZipFile(io.BytesIO(repository.read("content.jar"))) as metadata:
             catalog = ET.fromstring(metadata.read("content.xml"))
-            assert catalog.find(".//unit[@id='com.loomgit.eclipse.feature.feature.group'][@version='0.8.0']") is not None
+            assert catalog.find(".//unit[@id='com.loomgit.eclipse.feature.feature.group'][@version='0.9.0']") is not None
         for name in repository.namelist():
             if not name.startswith("plugins/") or not name.endswith(".jar") or name.startswith("plugins/com.loomgit."):
                 continue
             with zipfile.ZipFile(io.BytesIO(repository.read(name))) as dependency:
                 majors = sorted({struct.unpack_from(">H", dependency.read(entry), 6)[0]
                                  for entry in dependency.namelist() if entry.endswith(".class")})
-                assert all(major <= 55 for major in majors), (name, majors)
+                assert all(major == 55 for major in majors), (name, majors)
                 dependency_majors[name] = majors
         for plugin in ("core", "ui", "egit.bridge"):
-            name = f"plugins/com.loomgit.eclipse.{plugin}_0.8.0.jar"
+            name = f"plugins/com.loomgit.eclipse.{plugin}_0.9.0.jar"
             with zipfile.ZipFile(io.BytesIO(repository.read(name))) as bundle:
                 majors = [struct.unpack_from(">H", bundle.read(entry), 6)[0]
                           for entry in bundle.namelist() if entry.endswith(".class")]
                 assert majors and set(majors) == {55}, (plugin, majors)
                 classes[plugin] = len(majors)
                 if plugin == "core":
+                    if "bin/gson.jar" in bundle.namelist():
+                        with zipfile.ZipFile(io.BytesIO(bundle.read("bin/gson.jar"))) as gson:
+                            versions = [struct.unpack_from(">H", gson.read(entry), 6)[0]
+                                        for entry in gson.namelist() if entry.endswith(".class")]
+                            assert versions and set(versions) == {55}
+                            classes["gson"] = len(versions)
                     assert bundle.read("bin/win32-x86_64/loomgit-daemon.exe") == win
                     linux = bundle.read("bin/linux-x86_64/loomgit-daemon")
                     assert linux[:6] == b"\x7fELF\x02\x01" and struct.unpack_from("<H", linux, 18)[0] == 62
-                    assert b"loomgit-daemon 0.8.0" in linux and len(linux) < 8_000_000
+                    assert b"loomgit-daemon 0.9.0" in linux and len(linux) < 8_000_000
                     verify_guest(linux, wasm)
-    linux_dir = folder.parent / "LoomGit-0.8.0-linux-x64"
-    assert (linux_dir / "loomgit-daemon").read_bytes() == linux
+    linux_dir = folder.parent / "LoomGit-0.9.0-linux-x64"
+    assert (linux_dir / "loomgit-daemon").read_bytes() == linux == vsix_linux
     verify_sums(folder, files)
     verify_sums(linux_dir, {"loomgit-daemon": linux})
     packages = set()
-    for lock in ("Cargo.lock", "packages/plugin-embedded-diff/Cargo.lock"):
+    for lock in ("Cargo.lock", "packages/plugin-embedded-diff/Cargo.lock", "packages/plugin-ai/Cargo.lock"):
         packages.update(p["name"] for p in tomllib.loads((root / lock).read_text("utf-8"))["package"])
     pnpm = (root / "pnpm-lock.yaml").read_text("utf-8").split("\npackages:\n", 1)[1].split("\nsnapshots:", 1)[0]
     for entry in re.findall(r"^  (\S.*):$", pnpm, re.M):
@@ -101,7 +126,7 @@ def verify(folder, installed_desktop=None):
     ai = sorted(p for p in packages if re.search(
         r"^ai$|(^|[-/@_])(ai-sdk|openai|anthropic|ollama|langchain|llama|candle|transformers|hf-hub|onnxruntime)([-/@_]|$)", p, re.I))
     assert not ai, ai
-    return {"version": "0.8.0", "embeddedPluginSha256": digest(wasm), "aiDependencies": ai, "dependencyNamesChecked": len(packages), "assets": {name: {"bytes": len(data), "sha256": digest(data)}
+    return {"version": "0.9.0", "optionalGuestInCore": 0, "optionalGuestSha256": digest(guest), "embeddedPluginSha256": digest(wasm), "aiDependencies": ai, "dependencyNamesChecked": len(packages), "assets": {name: {"bytes": len(data), "sha256": digest(data)}
             for name, data in files.items()}, "p2LinuxDaemon": {"bytes": len(linux), "sha256": digest(linux)},
             "p2ClassMajor": 55, "classCounts": classes, "dependencyClassMajors": dependency_majors}
 

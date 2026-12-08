@@ -108,10 +108,11 @@ jobs:
       - name: Run original Electron and plan tests
         if: ${{ !inputs.linux_package_only }}
         run: node --test app/tests/git-workbench.test.cjs app/tests/updates.test.cjs tests/plan-m2.test.mjs
-      - name: Replay M1 through M4 via the release daemon
+      - name: Replay M1 through M5 via the release daemon
         if: ${{ !inputs.linux_package_only }}
         shell: pwsh
         run: |
+          $env:LOOMGIT_M5_REPORT = Join-Path $PWD 'm5-oplog.json'
           if ($IsLinux) { python3 tests/verify-offline.py offline-native.json node tests/run-native.cjs }
           else { ./tests/verify-offline-windows.ps1 -Report offline-native.json -NodeArgs @('tests/run-native.cjs') }
           exit $LASTEXITCODE
@@ -119,6 +120,15 @@ jobs:
         if: ${{ !inputs.linux_package_only }}
         shell: pwsh
         run: python tests/forge-m4.py --daemon $env:LOOMGIT_DAEMON --output forge.json
+      - name: Test independent plugin against local Ollama and self-signed HTTPS
+        if: ${{ !inputs.linux_package_only }}
+        shell: pwsh
+        run: |
+          rustup target add wasm32v1-none
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python packages/plugin-ai/package.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/plugin-ai-m5.py --daemon $env:LOOMGIT_DAEMON --plugin dist/LoomGit-0.9.0-windows-x64/loomgit-plugin-ai-0.9.0.zip --output m5-plugin.json
       - name: Verify 100,055-commit history and Smartlog
         if: ${{ !inputs.linux_package_only }}
         shell: pwsh
@@ -145,6 +155,8 @@ jobs:
             history.json
             offline-*.json
             forge.json
+            m5-oplog.json
+            m5-plugin.json
             diff-windows.json
             plugin-size-windows.json
             target/release/loomgit-daemon.exe
@@ -166,6 +178,8 @@ jobs:
             plugin-size.json
             diff-*.json
             forge.json
+            m5-oplog.json
+            m5-plugin.json
             offline-*.json
       - name: Enforce Linux daemon size
         if: runner.os == 'Linux'

@@ -26,6 +26,71 @@ const timed = async (read, label, timeout = 120000) => {
   }
   throw new Error('Timed out waiting for ' + label)
 }
+const editorTests = process.argv.includes('--editor')
+const windows = process.platform === 'win32'
+const sources = ['cursor.c','cursor.ts']
+const digest = file => require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+
+async function prepareEditorFixture(hostEnv) {
+  const installation = fs.readdirSync(extensions).find(name => name.startsWith('loomgit.vscode-'))
+  const bin = path.join(extensions,installation,'bin',process.platform + '-x64',windows ? 'loomgit-daemon.exe' : 'loomgit-daemon')
+  assert.ok(fs.existsSync(bin),bin)
+  if (!windows) fs.accessSync(bin,fs.constants.X_OK)
+  const version = require('../extensions/vscode/package.json').version
+  assert.equal(execFileSync(bin,['--version'],{encoding:'utf8',windowsHide:true}).trim(),'loomgit-daemon ' + version)
+  process.env.LOOMGIT_DAEMON = bin
+  const session = require('./native-service.cjs').createSession({env:hostEnv})
+  try {
+    const file = sources[0]
+    fs.appendFileSync(path.join(repo,file),'// timeline-original\n')
+    const diff = await session.call(repo,'repository.diff',{request:{kind:'worktree',path:file}})
+    await session.call(repo,'repository.applyPatch',{scope:'discard',path:file,selection:{hunkIndex:0},expectedFileSha:diff.fileSha})
+    assert.ok(!fs.readFileSync(path.join(repo,file),'utf8').includes('timeline-original'))
+    return {platform:process.platform,daemonSha256:digest(bin),vsixSha256:digest(artifact),version}
+  } finally { await session.close() }
+}
+
+async function exerciseEditor(page,work) {
+  const select = async name => {
+    await page.keyboard.press('Control+p')
+    const input = page.locator('.quick-input-widget input').first()
+    await input.fill(name)
+    await page.locator('.quick-input-widget .monaco-list-row').filter({hasText:name}).first().click()
+    await page.locator('.tabs-container .tab.active').filter({hasText:name}).waitFor()
+    await page.locator('.monaco-editor.focused').first().waitFor()
+    await page.keyboard.press('Control+Home')
+    await page.keyboard.press('ArrowDown')
+    await timed(() => page.evaluate(() =>
+      [...document.querySelectorAll('.monaco-editor.focused .view-line span')].some(el =>
+        getComputedStyle(el,'::after').content.includes('VS Code Test') &&
+        getComputedStyle(el,'::after').content.includes('fixture')
+      )),name + ' inline blame',30000)
+    const lens = page.locator('.codelens-decoration').filter({hasText:/演进\s*1\s*次\s*VS Code Test/}).first()
+    await lens.waitFor({timeout:30000})
+    return lens
+  }
+  const header = page.locator('.pane-header').filter({hasText:'织仓文件时间线'}).first()
+  await header.waitFor()
+  if (await header.getAttribute('aria-expanded') === 'false') await header.click()
+  const tree = header.locator('..').locator('.monaco-list-row')
+  const lens = await select(sources[1])
+  await tree.filter({hasText:'fixture'}).first().waitFor()
+  await lens.locator('a').first().click()
+  await timed(async () => work.locator('input').evaluateAll(inputs =>
+    inputs.some(input => input.value==='cursor.ts') && inputs.some(input => input.value==='1,3')
+  ),'CodeLens history -L 1,3:cursor.ts',30000)
+  await work.locator('.loomgit').press('Escape')
+  await select(sources[0])
+  for (const label of ['fixture','恢复点','回收站原件']) {
+    await tree.filter({hasText:label}).first().click()
+    await page.locator('.monaco-diff-editor').first().waitFor({timeout:30000})
+    if (label !== 'fixture') await page.locator('.monaco-diff-editor .original .view-line').filter({hasText:'timeline-original'}).first().waitFor({timeout:30000})
+    await page.keyboard.press('Control+w')
+    await page.locator('.monaco-editor.focused').first().waitFor()
+  }
+  return {inlineBlame:sources,codeLens:sources,historyRange:'1,3:cursor.ts',timelineDiff:['git','oplog','trash']}
+}
+
 async function run() {
   fs.mkdirSync(repo)
   fs.mkdirSync(path.join(data,'User'),{recursive:true})
@@ -41,6 +106,10 @@ async function run() {
   git('config','user.email','vscode@example.invalid')
   git('config','commit.gpgsign','false')
   fs.writeFileSync(main,'anchor\nkeep\ntail\n')
+  if (editorTests) {
+    fs.writeFileSync(path.join(repo,sources[0]),'int answer(void) {\n  return 42;\n}\n')
+    fs.writeFileSync(path.join(repo,sources[1]),'function answer(): number {\n  return 42;\n}\n')
+  }
   git('add','-A')
   git('commit','-m','fixture')
   fs.writeFileSync(main,'anchor\nselected line\nkeep\nlocal only\ntail\n')
@@ -48,18 +117,22 @@ async function run() {
     LOOMGIT_TEST_CLI:path.join(path.dirname(code),'bin','code.cmd'),
     LOOMGIT_TEST_PROFILE:data, LOOMGIT_TEST_EXTENSIONS:extensions, LOOMGIT_TEST_VSIX:path.resolve(artifact)}
   // Only fixed switches enter the command. Paths are quoted environment variables for cmd.exe.
-  const call = switches => execFileSync(process.env.ComSpec || 'cmd.exe',[
+  const call = switches => windows ? execFileSync(process.env.ComSpec || 'cmd.exe',[
     '/d','/v:off','/s','/c',
     `""%LOOMGIT_TEST_CLI%" --user-data-dir "%LOOMGIT_TEST_PROFILE%" --extensions-dir "%LOOMGIT_TEST_EXTENSIONS%" ${switches}"`
   ],{env,cwd:scratch,encoding:'utf8',windowsHide:true,windowsVerbatimArguments:true,timeout:180000})
-  call('--install-extension "%LOOMGIT_TEST_VSIX%" --force')
+    : execFileSync(path.join(path.dirname(code),'bin','code'),[...launchArgs,...switches],{
+      env,cwd:scratch,encoding:'utf8',timeout:180000
+    })
+  call(windows ? '--install-extension "%LOOMGIT_TEST_VSIX%" --force' : ['--install-extension',env.LOOMGIT_TEST_VSIX,'--force'])
   const expected = 'loomgit.vscode@' + require('../extensions/vscode/package.json').version
-  assert.ok(call('--list-extensions --show-versions').toLowerCase().split(/\r?\n/).includes(expected), 'VSIX version ' + expected)
+  assert.ok(call(windows ? '--list-extensions --show-versions' : ['--list-extensions','--show-versions']).toLowerCase().split(/\r?\n/).includes(expected), 'VSIX version ' + expected)
   const hostEnv = {...process.env,LOOMGIT_STATE_DIR:path.join(scratch,'loomgit-state')}
   // The fixture simulates an independently launched IDE, without the runner's per-process Git overrides.
   for (const key of Object.keys(hostEnv)) {
     if (/^GIT_CONFIG_(COUNT|KEY_\d+|VALUE_\d+)$/.test(key)) delete hostEnv[key]
   }
+  const installation = editorTests ? await prepareEditorFixture(hostEnv) : {}
   const app = await electron.launch({executablePath:code,env:hostEnv,cwd:scratch,args:[
     ...launchArgs,'--new-window','--skip-release-notes','--skip-welcome','--disable-workspace-trust',
     '--disable-updates','--disable-telemetry',...(mode === 'standalone' ? ['--disable-extension','vscode.git'] : []),repo,'--goto',main+':2:3'
@@ -171,7 +244,7 @@ async function run() {
       env.LOOMGIT_TEST_WORKTREE=existing
       await observeWindow()
       const launched=Date.now()
-      call('--new-window "%LOOMGIT_TEST_WORKTREE%"')
+      call(windows ? '--new-window "%LOOMGIT_TEST_WORKTREE%"' : ['--new-window',existing])
       const direct=await timed(()=>app.windows().find(w=>w!==page),'direct CLI window')
       await direct.locator('.monaco-workbench').waitFor()
       await direct.waitForFunction(()=>document.title.includes('worktree-cli'))
@@ -222,7 +295,10 @@ async function run() {
         if (frame !== work && await frame.locator('.lg-repo-label').getAttribute('title',{timeout:300}).then(p=>p?.toLowerCase() === repo.toLowerCase()).catch(()=>false)) return frame
       }
     }, 'docked SCM workbench')
-    console.log(JSON.stringify({mode,installed:true,scmView:true,worktreeAddMs,openWorktreeVisibleMs:electronShownMs,nativeWindowMs,electronCreatedMs,electronShownMs,openWorktreeMs,cachePreserved:true,removedOnFirstAttempt:true,bundledPluginEnabled:true,shortcut:'Alt+G',handshake:true,staged:1,multilineCommit:true,externalRefresh:true,focusRestored:selection,cli,version:call('--version').split(/\s+/)[0]}))
+    const editor = editorTests ? await exerciseEditor(page,work) : {}
+    const result = {...installation,...editor,mode,installed:true,scmView:true,worktreeAddMs,openWorktreeVisibleMs:electronShownMs,nativeWindowMs,electronCreatedMs,electronShownMs,openWorktreeMs,cachePreserved:true,removedOnFirstAttempt:true,bundledPluginEnabled:true,shortcut:'Alt+G',handshake:true,staged:1,multilineCommit:true,externalRefresh:true,focusRestored:selection,cli,hostVersion:call(windows ? '--version' : ['--version']).split(/\s+/)[0]}
+    console.log(JSON.stringify(result))
+    if (editorTests && process.env.GITHUB_ACTIONS) fs.writeFileSync('vscode-result-'+mode+'.json',JSON.stringify(result,null,2))
     assert.ok(electronShownMs<2000, 'Electron worktree window took '+electronShownMs+' ms')
   } catch(e) {
     console.error('VS Code acceptance failed:',e)

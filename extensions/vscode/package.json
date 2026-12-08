@@ -2,12 +2,13 @@
   "name": "@loomgit/vscode",
   "displayName": "LoomGit 织仓",
   "description": "多编码行级暂存与分篮子提交工作台",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "publisher": "loomgit",
   "engines": {
     "vscode": "^1.85.0"
   },
   "main": "./extension.cjs",
+  "extensionKind": ["workspace"],
   "categories": [
     "SCM Providers"
   ],
@@ -20,6 +21,21 @@
     "onStartupFinished"
   ],
   "contributes": {
+    "configuration": {
+      "title": "LoomGit",
+      "properties": {
+        "loomgit.inlineBlame": {
+          "type": "boolean",
+          "default": true,
+          "description": "在光标所在行末显示提交归属。"
+        },
+        "loomgit.codeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "在声明上方显示演进次数和最近作者。"
+        }
+      }
+    },
     "commands": [
       {
         "command": "loomgit.open",
@@ -47,6 +63,10 @@
           "type": "webview",
           "id": "loomgit.sidebar",
           "name": "织仓工作台"
+        },
+        {
+          "id": "loomgit.timeline",
+          "name": "织仓文件时间线"
         }
       ]
     }

@@ -2,7 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useStat
 import { AlertCircle, Archive, ChevronDown, ChevronRight, CircleCheck, Command, FileDiff, FolderGit2, FolderOpen, GitBranch, GitCommitHorizontal, History, GitPullRequest, RefreshCw, Terminal, Upload, Waypoints, X } from 'lucide-react'
 import { Baskets } from './Baskets'
 import type { BranchRequest } from './ForgeStudio'
-import type { Ledger, TrashEntry } from './types'
+import { Timeline, Transfer } from './Transfer'
+import type { DraftStep, SourceLocation, Ledger, TrashEntry } from './types'
 import { canRestore, sectionRows, sections } from './items'
 import type { PlanInput, PlanMode } from './PlanDrawer'
 import { checkoutFor, errorMessage, type Commit, type Recovery, type ReflogEntry, type Section, type Snapshot, type WorkbenchProps } from './types'
@@ -14,7 +15,7 @@ const PlanDrawer = lazy(() => import('./PlanDrawer').then((m) => ({default: m.Pl
 const ForgeStudio = lazy(() => import('./ForgeStudio').then(m => ({default: m.ForgeStudio})))
 const PluginDrawer = lazy(() => import('./PluginDrawer').then(m => ({default: m.PluginDrawer})))
 const icons = {changes: FileDiff, branches: GitBranch, history: GitCommitHorizontal, shelves: Archive, recovery: History, collaboration: GitPullRequest}
-type Drawer = { mode: PlanMode; reviewed: Snapshot } | {mode: 'restore'; reviewed: Snapshot; record: Recovery}
+type Drawer = { mode: PlanMode; draft?: DraftStep[]; reviewed: Snapshot } | {mode: 'restore'; reviewed: Snapshot; record: Recovery}
 
 export function Workbench({client, chooseDirectory, initialPath}: WorkbenchProps) {
   const {repo, records, error, notice, busy, load, write, setError} = useRepository(client, initialPath)
@@ -22,6 +23,7 @@ export function Workbench({client, chooseDirectory, initialPath}: WorkbenchProps
   const [selected, setSelected] = useState<Partial<Record<Section, string>>>({})
   const [branchRequest, setBranchRequest] = useState<BranchRequest>()
   const [openRequest, setOpenRequest] = useState<BranchRequest>()
+  const [location, setLocation] = useState<SourceLocation>()
   const [graphCommit,setGraphCommit] = useState<{path:string;commit:Commit}>()
   const [drawer, setDrawer] = useState<Drawer | null>(null)
   const [connecting, setConnecting] = useState(false)
@@ -39,6 +41,12 @@ export function Workbench({client, chooseDirectory, initialPath}: WorkbenchProps
     try {await client.request('auth.reply',{requestId:prompt.requestId,value})} catch(e){setError(errorMessage(e))}
   }
   useEffect(()=>client.subscribe?.((method,p)=>{
+    if (method === 'host.history' && typeof p.path === 'string') {
+      setLocation({path: p.path, startLine: Number(p.startLine) || undefined, endLine: Number(p.endLine) || undefined,
+        commit: typeof p.commit === 'string' ? p.commit : undefined})
+      setSection('history')
+      setSelected(previous => ({...previous, history: String(p.commit || '')}))
+    }
     if(method==='plan.progress' && p.repoPath===repo?.path)setProgress(lines=>[...lines.slice(-199),String(p.line)])
     if(method==='auth.prompt')setPrompts(items=>[...items,{requestId:p.requestId,prompt:String(p.prompt)}])
   }),[client,repo?.path])
@@ -97,6 +105,12 @@ export function Workbench({client, chooseDirectory, initialPath}: WorkbenchProps
     if (target) openDrawer({mode: 'restore', reviewed: repo, record: target})
     else { setSection('recovery'); setDrawer(null) }
   }
+  function preview(draft: DraftStep[]) {
+    if (repo && !busy) openDrawer({mode: 'compose', reviewed: repo, draft})
+  }
+  function undo() {
+    if (repo && !busy) void write('oplog.undo', {}, '撤销上一步')
+  }
   function stage() {
     const target = row?.target
     if (!target || (target.kind !== 'worktree' && target.kind !== 'staged')) return
@@ -134,7 +148,7 @@ export function Workbench({client, chooseDirectory, initialPath}: WorkbenchProps
       const key = event.key.toLowerCase()
       let handled = true
       if ((event.ctrlKey || event.metaKey) && key === 'k') openPlan('compose')
-      else if ((event.ctrlKey || event.metaKey) && key === 'z') openRestore()
+      else if ((event.ctrlKey || event.metaKey) && key === 'z') { if (!event.repeat) undo() }
       else if (event.ctrlKey || event.metaKey) return
       else if (/^[1-6]$/.test(key)) {
         const id = sections[Number(key) - 1].id
@@ -149,7 +163,7 @@ export function Workbench({client, chooseDirectory, initialPath}: WorkbenchProps
       } else if (key === 'enter' && target.closest('[data-row]')) (canvas.current?.querySelector<HTMLElement>('.lg-hunk') || canvas.current)?.focus()
       else if (key === 'c') openPlan('commit')
       else if (key === 'p') openPlan('publish')
-      else if (key === 'z') openRestore()
+      else if (key === 'z') { if (!event.repeat) undo() }
       else if (key === '?') openPlan('compose')
       else handled = false
       if (handled) event.preventDefault()
@@ -211,8 +225,11 @@ export function Workbench({client, chooseDirectory, initialPath}: WorkbenchProps
       <main className="lg-canvas" ref={canvas} tabIndex={-1} aria-label="焦点预览">
         {repo.operationInProgress && <p className="lg-warning">仓库正在执行 {repo.operationInProgress}</p>}
         <Suspense fallback={<p className="lg-note">正在打开预览…</p>}>
-          {section === 'collaboration' ? row?.target.kind === 'plugins' ? <PluginDrawer key={repo.path} client={client} repoPath={repo.path}/> :
-            <ForgeStudio key={repo.path} client={client} repo={repo} write={write} busy={Boolean(busy)} onBranchRequest={setBranchRequest} openRequest={openRequest?.repoPath === repo.path ? openRequest : undefined}/> : <Canvas key={repo.path + ':' + (section==='history' || section==='branches' ? 'graph' : section==='changes' && (repo.hasConflicts || repo.operationInProgress) ? 'merge' : row?.key ?? section)} repo={repo} row={row} section={section} client={client} busy={Boolean(busy)} onStage={stage} write={write} baskets={ledger?.baskets??[]}
+          {section === 'shelves' && <Transfer key={repo.path} client={client} repoPath={repo.path} busy={Boolean(busy)} write={write}
+            preview={preview} onApply={() => setSection('changes')}/>}
+          {section === 'recovery' && <Timeline key={repo.path} client={client} repoPath={repo.path} busy={Boolean(busy)} write={write}/>}
+          {section === 'collaboration' ? row?.target.kind === 'plugins' ? <PluginDrawer preview={preview} baskets={ledger?.baskets ?? []} key={repo.path} client={client} repoPath={repo.path}/> :
+            <ForgeStudio key={repo.path} client={client} repo={repo} write={write} busy={Boolean(busy)} onBranchRequest={setBranchRequest} openRequest={openRequest?.repoPath === repo.path ? openRequest : undefined}/> : <Canvas location={section === 'history' ? location : undefined} key={repo.path + ':' + (section==='history' || section==='branches' ? 'graph' : section==='changes' && (repo.hasConflicts || repo.operationInProgress) ? 'merge' : row?.key ?? section)} repo={repo} row={row} section={section} client={client} busy={Boolean(busy)} onStage={stage} write={write} baskets={ledger?.baskets??[]}
           onCommit={(commit) => {setGraphCommit({path:repo.path,commit});setSection('history'); setSelected({...selected, history: commit.hash})}}
           onRestore={() => {if (row?.target.kind === 'record') openRestore(row.target.record)}}/>}</Suspense>
       </main>
@@ -224,7 +241,7 @@ export function Workbench({client, chooseDirectory, initialPath}: WorkbenchProps
           if (await write('recovery.rollback', {recordId: drawer.record.id, expected: checkoutFor(drawer.reviewed)}, '正在恢复')) closeDrawer()
         }}>确认恢复</button></footer></aside>
       : drawer && <Suspense fallback={<aside className="lg-drawer lg-note">正在打开操作组合…</aside>}>
-        <PlanDrawer key={drawer.mode} mode={drawer.mode} client={client} repo={drawer.reviewed} baskets={ledger?.baskets??[]} progress={progress} busy={Boolean(busy)} onClose={closeDrawer}
+        <PlanDrawer draft={drawer.draft} key={drawer.mode} mode={drawer.mode} client={client} repo={drawer.reviewed} baskets={ledger?.baskets??[]} progress={progress} busy={Boolean(busy)} onClose={closeDrawer}
           onRun={async (plan: PlanInput) => {
             if (await write('plan.execute', {...plan}, '正在执行操作组合')) {
               closeDrawer()
@@ -239,7 +256,7 @@ export function Workbench({client, chooseDirectory, initialPath}: WorkbenchProps
       <button disabled={!selectedFile || Boolean(busy) || Boolean(drawer)} onClick={stage}><kbd>Space</kbd>{row?.target.kind === 'staged' ? '取消暂存' : '暂存'}</button>
       <button disabled={Boolean(busy)} onClick={() => openPlan('commit')}><kbd>C</kbd>提交</button>
       <button disabled={Boolean(busy)} onClick={() => openPlan('publish')}><kbd>P</kbd>同步发布</button>
-      <button disabled={Boolean(busy)} onClick={() => openRestore()}><kbd>Z</kbd>恢复</button></div>}
+      <button disabled={Boolean(busy)} onClick={undo}><kbd>Z</kbd>撤销</button></div>}
       <div className="lg-status" role="status" title={indicator || undefined}>{busy ? <Terminal/> : <CircleCheck/>}<span>{indicator || (repo ? '已连接本地仓库' : '等待打开仓库')}</span></div>
       {repo?.tracking && <small title={repo.tracking}><Upload/>{repo.ahead} ↑ · {repo.behind} ↓</small>}
     </footer>

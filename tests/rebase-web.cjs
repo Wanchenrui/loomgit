@@ -9,7 +9,7 @@ const path = require('node:path')
 const {setTimeout:delay} = require('node:timers/promises')
 
 async function run() {
-  const web = path.resolve(process.argv[2] || 'extensions/web/release-0.8.0')
+  const web = path.resolve(process.argv[2] || 'extensions/web/release-0.9.0')
   assert(fs.existsSync(path.join(web,'index.html')), 'Build @loomgit/host-web before the UI test')
   const dir = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'loomgit-rebase-web-'))
   const repo = path.join(dir,'stack')

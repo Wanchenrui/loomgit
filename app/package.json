@@ -2,7 +2,7 @@
   "name": "loomgit",
   "productName": "LoomGit 织仓",
   "private": true,
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "支持文件差异、选择暂存、操作组合与本地恢复的 Windows Git 客户端。",
   "type": "module",
   "main": "desktop/main.cjs",

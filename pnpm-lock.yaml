@@ -66,6 +66,8 @@ importers:
         specifier: ^7.2.4
         version: 7.3.8
 
+  packages/plugin-ai: {}
+
   packages/ui-kit:
     dependencies:
       '@git-diff-view/react':

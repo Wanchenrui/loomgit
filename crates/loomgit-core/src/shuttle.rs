@@ -87,13 +87,14 @@ impl Repository {
                 }
             }
             let parent = Path::new(&file).parent().ok_or("输出目录无效。")?;
-            let temp = tempfile::NamedTempFile::new_in(parent).map_err(|e| e.to_string())?;
-            let output = temp.path().to_str().ok_or("输出路径无效。")?;
+            let temp = tempfile::NamedTempFile::new_in(parent)
+                .map_err(|e| e.to_string())?
+                .into_temp_path();
+            let output = temp.to_str().ok_or("输出路径无效。")?;
             if patch {
                 let range = base.map(|b| format!("{b}..{head}")).unwrap_or(head);
                 self.git(&[
                     "format-patch",
-                    "--stdout",
                     "--binary",
                     "--full-index",
                     "--root",
@@ -114,7 +115,7 @@ impl Repository {
                 }
                 self.git(&args)?;
             }
-            if temp.as_file().metadata().map_err(|e| e.to_string())?.len() == 0 {
+            if fs::metadata(&temp).map_err(|e| e.to_string())?.len() == 0 {
                 return Err("没有可导出的提交。".into());
             }
             temp.persist_noclobber(&file).map_err(|e| e.to_string())?;

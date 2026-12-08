@@ -1,0 +1,125 @@
+const assert = require('node:assert/strict')
+const {test} = require('node:test')
+const {execFileSync} = require('node:child_process')
+const fs = require('node:fs')
+const path = require('node:path')
+const os = require('node:os')
+const {createHash} = require('node:crypto')
+const {createSession} = require('./native-service.cjs')
+
+function git(cwd, ...args) {
+  return execFileSync('git', ['-C', cwd, ...args], {windowsHide: true, encoding: 'utf8'}).trim()
+}
+function sha(bytes) {return createHash('sha256').update(bytes).digest('hex')}
+function configure(cwd) {
+  git(cwd,'config','user.name','LoomGit QA')
+  git(cwd,'config','user.email','m5@example.invalid')
+  git(cwd,'config','core.autocrlf','false')
+}
+async function fixture(t) {
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'loomgit-m5-'))
+  const repoPath = path.join(dir, 'source')
+  git(dir,'init','-q','-b','main',repoPath)
+  configure(repoPath)
+  const name = 'firmware.c'
+  const file = path.join(repoPath, name)
+  const original = Buffer.concat([Buffer.from('// '),Buffer.from('d6d0cec4','hex'), Buffer.from('\r\nint value(void) {\r\n  return 1;\r\n}\r\n')])
+  fs.writeFileSync(file,original)
+  git(repoPath,'add',name)
+  git(repoPath,'commit','-qm','base')
+  const base = git(repoPath,'rev-parse','HEAD')
+  const session = createSession({env:{...process.env,LOOMGIT_STATE_DIR:path.join(dir,'state')}})
+  t.after(async () => {
+    await session.close()
+    fs.rmSync(dir,{force:true,recursive:true,maxRetries:5})
+  })
+  async function open(cwd) {
+    await session.rpc('repository.open',{repoPath:cwd})
+    return (method, params = {}) => session.rpc(method,{repoPath:cwd,...params})
+  }
+  const rpc = await open(repoPath)
+  function image() {
+    return {head:git(repoPath,'rev-parse','HEAD'),index:sha(fs.readFileSync(path.join(repoPath,'.git','index'))),
+      work:sha(fs.readFileSync(file)),stash:git(repoPath,'stash','list','--format=%H')}
+  }
+  return {repoPath,dir,rpc,base,name,file,original,open,image}
+}
+
+test('M5 native blame, syntax ranges, strict team recipes and concurrent edit guard', async t => {
+  const {repoPath,rpc,base,name,file,original} = await fixture(t)
+  const {lines} = await rpc('repository.blame',{path:name,startLine:2,endLine:3})
+  assert.equal(lines.length,2)
+  assert.equal(lines[0].commit,base)
+  assert.equal(lines[0].author,'LoomGit QA')
+  assert.equal(lines[1].origLine,3)
+  const {lenses} = await rpc('repository.codeLens',{path:name})
+  assert.deepEqual(lenses.map(l => [l.name,l.startLine,l.endLine,l.count]),[['value',2,4,1]])
+  fs.appendFileSync(file,'// edit\n')
+  assert.equal((await rpc('repository.blame',{path:name})).lines.at(-1).uncommitted,true)
+  fs.mkdirSync(path.join(repoPath,'.loomgit'))
+  const recipe = path.join(repoPath,'.loomgit','recipes.toml')
+  const source = '[[recipes]]\nid="feature"\ntitle="Feature"\n[[recipes.steps]]\noperation="branch"\n[recipes.steps.params]\nbranch="$' + '{name}"\n'
+  fs.writeFileSync(recipe,source)
+  assert.deepEqual((await rpc('recipe.list')).recipes[0].parameters,['name'])
+  const args = {id:'feature',args:{name:'topic/test'}}
+  const plan = await rpc('recipe.preview',args)
+  assert.equal(plan.steps[0].params.branch,'topic/test')
+  assert.equal(git(repoPath,'branch','--show-current'),'main')
+  fs.writeFileSync(recipe,source + 'shell="echo untrusted"\n')
+  await assert.rejects(rpc('recipe.preview',args))
+  await rpc('repository.changeIndex',{file:name,action:'stage'})
+  fs.writeFileSync(file,original)
+  await assert.rejects(rpc('oplog.undo'))
+  assert.deepEqual(fs.readFileSync(file),original)
+})
+
+test('GBK single line, basket, commit, isolated bundle/patch delivery and byte-exact undo', async t => {
+  const {repoPath,dir,rpc,base,name,file,open,image} = await fixture(t)
+  const clone = path.join(dir,'clone')
+  git(dir,'clone','--no-local','-q',repoPath,clone)
+  git(clone,'remote','remove','origin')
+  configure(clone)
+  const receiver = await open(clone)
+  const {baskets} = await rpc('changelist.save',{name:'firmware'})
+  const basketId = baskets.find(b => b.name === 'firmware').id
+  fs.appendFileSync(file,Buffer.from('// extra line\r\n'))
+  const before = [image()]
+  const diff = await rpc('repository.diff',{request:{path:name,kind:'worktree',interactive:true}})
+  const line = diff.hunks[0].lines.find(l => l.kind !== 'context')
+  await rpc('repository.applyPatch',{path:name,scope:'stage',selection:{hunkIndex:0,lineIndices:[line.lineIndex]},expectedFileSha:diff.fileSha})
+  before.push(image())
+  await rpc('changelist.assign',{path:name,basketId})
+  before.push(image())
+  const result = await rpc('plan.execute',{steps:[{operation:'commit',params:{message:'feat: offline',stagedOnly:true,basketId}}]})
+  assert.equal(result.ok,true,result.message)
+  const tip = image()
+  assert.notEqual(tip.head,base)
+  const bundle = path.join(dir,'firmware.bundle')
+  const patch = path.join(dir,'firmware.patch')
+  await rpc('shuttle.exportBundle',{path:bundle,base})
+  await rpc('shuttle.exportPatch',{path:patch,base})
+  const check = await receiver('shuttle.inspectBundle',{path:bundle})
+  assert.equal(check.verified,true)
+  assert.ok(check.heads.some(h => h.name==='HEAD' && h.hash===tip.head))
+  await receiver('shuttle.importBundle',{path:bundle,branch:'delivered',hash:tip.head})
+  assert.equal(git(clone,'rev-parse','delivered'),tip.head)
+  await receiver('oplog.undo')
+  assert.equal(git(clone,'branch','--list','delivered'),'')
+  const applied = await receiver('shuttle.applyPatchSeries',{paths:[patch]})
+  assert.equal(applied.conflict,false)
+  assert.equal(sha(fs.readFileSync(path.join(clone,name))),tip.work)
+  const journal = (await rpc('oplog.list')).entries
+  assert.deepEqual(journal.slice(0,3).map(e => e.method),['plan.execute','changelist.assign','repository.applyPatch'])
+  const restored = []
+  for (const expected of before.reverse()) {
+    const start = performance.now()
+    await rpc('oplog.undo')
+    const milliseconds = performance.now()-start
+    const actual = image()
+    assert.deepEqual(actual,expected)
+    restored.push({expected,actual,milliseconds})
+  }
+  const proof = {tip,restored,bundle:sha(fs.readFileSync(bundle)),patch:sha(fs.readFileSync(patch))}
+  if (process.env.LOOMGIT_M5_REPORT) fs.writeFileSync(process.env.LOOMGIT_M5_REPORT,JSON.stringify(proof,null,2)+'\n')
+  t.diagnostic(JSON.stringify(proof))
+})

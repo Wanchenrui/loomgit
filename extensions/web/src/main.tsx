@@ -35,8 +35,16 @@ function receive(frame: Frame) {
   }
 }
 const client: WorkbenchClient = {
+  editor: true,
+  languageModel: Boolean(vscode),
   subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) },
   async request<T>(method: string, params: Params) {
+    if (!vscode && (method === 'host.openFile' || method === 'host.openCompare')) {
+      const opened = await fetch('/host/event', {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer ' + config.get('token')},
+        body: JSON.stringify({method, params})})
+      if (!opened.ok) throw new Error('宿主无法打开文件。')
+      return undefined as T
+    }
     const id = ++sequence
     const response = await new Promise<unknown>((resolve, reject) => {
       pending.set(id, {resolve, reject})
@@ -44,6 +52,11 @@ const client: WorkbenchClient = {
     })
     if ((method === 'repository.open' || method === 'repository.snapshot') && response) {
       const snapshot = response as {path:string; files:{path:string}[]}
+      if (method === 'repository.open' && config.has('history')) {
+        const params = JSON.parse(config.get('history')!)
+        config.delete('history')
+        receive({method: 'host.history', params})
+      }
       host('host.status', {repoPath:snapshot.path, paths:snapshot.files.map(f=>f.path)})
     }
     if (!vscode && method === 'host.openWorktree') {

@@ -1,0 +1,67 @@
+name: M5 installed VSIX
+
+on:
+  push:
+    branches: ['wxc/m5-vsix-qa', 'wxc/m5-vsix-qa-*']
+
+permissions:
+  contents: read
+
+jobs:
+  installed:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {host: windows, os: windows-2022, target: win32-x64-archive}
+          - {host: linux, os: ubuntu-24.04, target: linux-x64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      VSIX: qa/loomgit-vscode-0.9.0.vsix
+      VSCODE_DOWNLOAD: https://update.code.visualstudio.com/1.148.0/${{ matrix.target }}/stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check the universal installed input
+        shell: pwsh
+        run: |
+          Get-FileHash $env:VSIX | Format-List
+          python -c "import os,zipfile; z=zipfile.ZipFile(os.environ['VSIX']); assert z.read('extension/bin/win32-x64/loomgit-daemon.exe')[:2]==b'MZ'; e=z.getinfo('extension/bin/linux-x64/loomgit-daemon'); assert z.read(e)[:4]==b'\x7fELF' and e.create_system == 3 and (e.external_attr >> 16) & 0o777 == 0o755"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm install --prefix "$env:RUNNER_TEMP/probe" --ignore-scripts --no-audit --no-fund playwright-core@1.57.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "NODE_PATH=$env:RUNNER_TEMP/probe/node_modules" >> $env:GITHUB_ENV
+      - name: Install in Windows VS Code
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'vscode.zip'
+          curl.exe -fsSL --retry 3 $env:VSCODE_DOWNLOAD -o $zip
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $target = Join-Path $env:RUNNER_TEMP 'vscode'
+          Expand-Archive -LiteralPath $zip -DestinationPath $target
+          foreach ($mode in 'standalone','builtin') {
+            node tests/vscode-smoke.cjs "$target/Code.exe" $env:VSIX $mode --editor
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Install in Linux VS Code
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 "$VSCODE_DOWNLOAD" -o "$RUNNER_TEMP/vscode.tar.gz"
+          tar -xzf "$RUNNER_TEMP/vscode.tar.gz" -C "$RUNNER_TEMP"
+          for mode in standalone builtin; do
+            xvfb-run -a node tests/vscode-smoke.cjs "$RUNNER_TEMP/VSCode-linux-x64/code" "$VSIX" "$mode" --editor
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m5-vscode-${{ matrix.host }}
+          path: vscode-result-*.json
+          if-no-files-found: warn
+          retention-days: 7

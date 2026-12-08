@@ -10,3 +10,10 @@
 .lg-asset-row details,.lg-asset-row>button { margin-inline-start:auto }
 .lg-bisect summary,.lg-asset-row summary { cursor:pointer }
 .lg-bisect pre { max-height:12em; overflow:auto }
+
+.lg-transfer { padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere }
+.lg-transfer summary { cursor:pointer; font-weight:600; padding-block:6px }
+.lg-transfer textarea { width:100%; resize:vertical; border:1px solid var(--line); color:var(--ink); background:var(--raised); padding:8px; font:inherit }
+.lg-oplog { max-height:36vh; overflow:auto }
+.lg-oplog .lg-asset-row { padding-block:5px; border-bottom:1px solid var(--line) }
+.lg-oplog time { color:var(--muted); font-size:12px }

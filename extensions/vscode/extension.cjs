@@ -4,18 +4,43 @@ const readline = require('node:readline')
 const fs = require('node:fs')
 const path = require('node:path')
 const {randomBytes} = require('node:crypto')
+const {isDeepStrictEqual} = require('node:util')
+const {registerEditor} = require('./editor.cjs')
+
+async function complete(request) {
+  if (!vscode.lm) throw Error('当前 VS Code 版本不支持宿主模型。')
+  const models = await vscode.lm.selectChatModels(request.model ? {id:request.model} : {})
+  if (!models.length) throw Error('没有可用的 VS Code 模型，请检查模型标识与授权。')
+  const messages = request.messages.map(message => vscode.LanguageModelChatMessage.User(message.content))
+  const response = await models[0].sendRequest(messages,{})
+  let text = ''
+  for await (const fragment of response.text) text += fragment
+  return {text}
+}
 
 function activate(context) {
   let child, panel, editor, sequence = 0
   let git = null, repoPath = '', latest, epoch = 0
   const clients = new Set(), pending = new Map()
   const renderedRepo = new WeakMap()
+  const ready = new WeakSet()
+  let navigation
+  function deliverHistory(web) {
+    if (!navigation || web !== panel?.webview || !ready.has(web)) return
+    if (navigation.repoPath === repoPath) void web.postMessage({jsonrpc:'2.0',method:'host.history',params:navigation})
+    navigation = undefined
+  }
   const pathKey = value => process.platform === 'win32' ? path.normalize(value).toLowerCase() : value
   const changes = new vscode.EventEmitter()
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 40)
   status.command = 'loomgit.open'
   const own = (...items) => context.subscriptions.push(...items)
   own(changes, status)
+  const editorTools = registerEditor(own, rpc, () => repoPath, target => {
+    navigation = target
+    show()
+    deliverHistory(panel.webview)
+  })
   const decorations = vscode.window.registerFileDecorationProvider({
     onDidChangeFileDecorations: changes.event,
     provideFileDecoration(uri) {
@@ -28,6 +53,7 @@ function activate(context) {
   own(decorations)
   function publish(snapshot) {
     latest = snapshot
+    editorTools.refresh()
     changes.fire(undefined)
     status.text = snapshot ? '$(git-branch) ' + snapshot.currentBranch + ' · ' + snapshot.files.length : '$(git-branch) LoomGit'
     if (git || !snapshot) status.hide()
@@ -35,7 +61,15 @@ function activate(context) {
   }
   function start() {
     if (child) return child
-    const bin = path.join(context.extensionPath, 'bin', process.platform === 'win32' ? 'loomgit-daemon.exe' : 'loomgit-daemon')
+    if (process.arch !== 'x64' || !['win32','linux'].includes(process.platform)) {
+      throw Error('LoomGit 需要 Windows x64 或 Linux x64 工作区宿主。')
+    }
+    const windows = process.platform === 'win32'
+    const bin = path.join(context.extensionPath, 'bin', process.platform + '-x64', windows ? 'loomgit-daemon.exe' : 'loomgit-daemon')
+    if (!windows) {
+      try { fs.accessSync(bin,fs.constants.X_OK) }
+      catch { fs.chmodSync(bin,0o755) }
+    }
     const proc = spawn(bin, ['--stdio'], {stdio:['pipe','pipe','ignore'],windowsHide:true})
     child = proc
     function stopped(error) {
@@ -108,6 +142,7 @@ function activate(context) {
     // The Git extension may discover the active repository after this panel opens.
     // Keep its existing iframe (and pending edits) when both paths denote the same root.
     if (renderedRepo.get(web) === key) return
+    ready.delete(web)
     const nonce = randomBytes(16).toString('hex')
     const source = fs.readFileSync(path.join(assets.fsPath,'index.html'),'utf8')
     const url = name => web.asWebviewUri(vscode.Uri.joinPath(assets,...name.replace(/^\.\//,'').split('/'))).toString()
@@ -118,12 +153,44 @@ function activate(context) {
   function mount(web, parent) {
     web.options = {enableScripts:true,localResourceRoots:[assets]}
     clients.add(web)
+    let ticket
+    async function dispatch({method, params}) {
+      if (method === 'host.openFile' || method === 'host.openCompare') {
+        const file = {repoPath,...params}
+        return method === 'host.openFile' ? editorTools.openFile(file) : editorTools.compare(file)
+      }
+      if (method === 'host.lmComplete') {
+        const grant = ticket
+        ticket = undefined
+        if (!grant || grant.root !== repoPath || grant.expires < Date.now() ||
+            !isDeepStrictEqual(grant.request.messages,params.messages) || grant.request.model !== params.model) {
+          throw Error('请先通过插件准备模型请求。')
+        }
+        const plugins = await rpc('plugin.list',{repoPath})
+        if (!plugins.some(p => p.id === 'loomgit.ai' && p.enabled && p.trusted && p.capabilities.includes('ai.assistant'))) {
+          throw Error('模型插件尚未启用。')
+        }
+        return complete(grant.request)
+      }
+      const result = await rpc(method,params)
+      if (method === 'plugin.assist' && result?.hostRequest) {
+        ticket = {request:result.hostRequest,root:params.repoPath,expires:Date.now()+60000}
+      }
+      return result
+    }
     const subscription = web.onDidReceiveMessage(async frame => {
       if (frame.method === 'host.escape') {await hide(); return}
+      if (frame.method === 'host.status') {
+        if (pathKey(frame.params.repoPath) === renderedRepo.get(web)) {
+          ready.add(web)
+          deliverHistory(web)
+        }
+        return
+      }
       if (frame.jsonrpc !== '2.0' || !Number.isSafeInteger(frame.id)) return
       let reply
       try {
-        const result = await rpc(frame.method, frame.params)
+        const result = await dispatch(frame)
         if (frame.method === 'host.openWorktree') {
           await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(result.path), true)
         }
@@ -144,7 +211,7 @@ function activate(context) {
     if (panel) {panel.reveal(vscode.ViewColumn.Active); return}
     panel = vscode.window.createWebviewPanel('loomgit.workbench','LoomGit 织仓',vscode.ViewColumn.Active,{enableScripts:true,retainContextWhenHidden:true})
     mount(panel.webview,panel)
-    panel.onDidDispose(() => {panel = null})
+    panel.onDidDispose(() => {panel = null; navigation = undefined})
   }
   own(vscode.commands.registerCommand('loomgit.open',show),vscode.commands.registerCommand('loomgit.hide',hide),
     vscode.window.registerWebviewViewProvider('loomgit.sidebar',{resolveWebviewView(view){mount(view.webview,view)}},{webviewOptions:{retainContextWhenHidden:true}}),

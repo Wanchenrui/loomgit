@@ -1,6 +1,6 @@
 {
   "name": "loomgit-workspace",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "packageManager": "pnpm@11.22.0",
   "scripts": {

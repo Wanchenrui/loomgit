@@ -5,7 +5,7 @@ const path = require('node:path')
 const {chromium} = require('playwright-core')
 
 async function run() {
-  const web = path.resolve(process.argv[2] || 'extensions/web/release-0.8.0')
+  const web = path.resolve(process.argv[2] || 'extensions/web/release-0.9.0')
   const viewport = {width:Number(process.env.LOOMGIT_TEST_VIEWPORT_WIDTH || 1130),height:850}
   const repoPath = 'D:/fixture/board'
   const sha = 'a'.repeat(40)

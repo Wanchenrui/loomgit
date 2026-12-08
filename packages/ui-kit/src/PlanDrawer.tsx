@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react'
 import { MAX_PLAN_STEPS, operationPolicy, previewStep, stepRisk, validatePlan } from './plan.mjs'
-import type { OperationId, PlanStep } from './types'
+import type { DraftStep, OperationId, PlanStep } from './types'
 import { checkoutFor, errorMessage, protectionDetail, type ProtectionCheck, type WorkbenchClient, type Basket, type Checkout, type Snapshot } from './types'
 
 const Sandbox = lazy(() => import('./Sandbox'))
@@ -20,13 +20,13 @@ function step(operation: OperationId): PlanStep {
 export type PlanMode = 'compose' | 'commit' | 'publish'
 export interface PlanInput { title: string; steps: PlanStep[]; confirmations: {rewrite: boolean; destructive: boolean}; expected: Checkout }
 
-export function PlanDrawer({repo, client, mode, busy, baskets, progress, onRun, onClose}: {repo: Snapshot; client: WorkbenchClient; baskets:Basket[]; progress:string[]; mode: PlanMode; busy: boolean; onRun: (plan: PlanInput) => void; onClose: () => void}) {
-  const [steps, setSteps] = useState<PlanStep[]>(() => mode === 'publish' ? [
+export function PlanDrawer({repo, client, draft, mode, busy, baskets, progress, onRun, onClose}: {draft?: DraftStep[]; repo: Snapshot; client: WorkbenchClient; baskets:Basket[]; progress:string[]; mode: PlanMode; busy: boolean; onRun: (plan: PlanInput) => void; onClose: () => void}) {
+  const [steps, setSteps] = useState<PlanStep[]>(() => draft ? draft.map(s => ({...step(s.operation), params: s.params})) : mode === 'publish' ? [
     {...step('pull'), params: {skipWithoutUpstream: true}}, step('push')
   ] : [step(mode === 'commit' ? 'commit' : 'fetch')])
   const [next, setNext] = useState<OperationId>('push')
   const [confirmed, setConfirmed] = useState(false)
-  const [showPreview, setShowPreview] = useState(false)
+  const [showPreview, setShowPreview] = useState(Boolean(draft))
   function update(nextSteps: PlanStep[]) { setConfirmed(false); setSteps(nextSteps) }
   function setParam(id: string, key: string, value: string | boolean | number) {
     update(steps.map((s) => s.id === id ? {...s, params: {...s.params, [key]: value}} : s))

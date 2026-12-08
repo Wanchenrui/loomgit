@@ -475,8 +475,56 @@ impl Repository {
             release(self, &id)?;
             return result;
         }
-        let mut paths = changed(&before.files, &after.files);
-        paths.extend(changed(&before.staged, &after.staged));
+        let mut paths: BTreeSet<String> = changed(&before.files, &after.files)
+            .into_iter()
+            .chain(changed(&before.staged, &after.staged))
+            .map(str::to_owned)
+            .collect();
+        let ledger = |image: &Image| -> Result<Value> {
+            let Some(hash) = image.state.get("loomgit/changelists.json") else {
+                return Ok(Value::Null);
+            };
+            serde_json::from_slice(&blob(&self.native(false)?, hash)?).map_err(error)
+        };
+        if before.state.get("loomgit/changelists.json")
+            != after.state.get("loomgit/changelists.json")
+        {
+            let old = ledger(&before)?;
+            let new = ledger(&after)?;
+            for file in [&old, &new]
+                .into_iter()
+                .filter_map(|v| v["assignments"].as_object())
+                .flat_map(|a| a.keys())
+            {
+                if old["assignments"][file] != new["assignments"][file] {
+                    paths.insert(file.to_owned());
+                }
+            }
+        }
+        let native = self.native(true)?;
+        let previous = self.git_status(&[
+            "rev-parse",
+            "--verify",
+            "-q",
+            &format!("refs/loomgit/oplog/{id}/head"),
+        ])?;
+        if let (0, Ok(tip)) = (previous.0, native.head_id()) {
+            let last = previous.1.trim();
+            if last != tip.to_string() {
+                let names = self.git(&[
+                    "diff-tree",
+                    "--no-ext-diff",
+                    "--no-textconv",
+                    "--name-only",
+                    "-r",
+                    "-z",
+                    last,
+                    &tip.to_string(),
+                    "--",
+                ])?;
+                paths.extend(names.split_terminator('\0').map(str::to_owned));
+            }
+        }
         let mut protect = String::new();
         for name in changed(&before.refs, &after.refs) {
             if let Some(hash) = before.refs.get(name) {

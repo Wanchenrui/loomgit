@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { Commit, Snapshot, WorkbenchClient } from './types'
+import type { SourceLocation, Commit, Snapshot, WorkbenchClient } from './types'
 import { errorMessage } from './types'
 import './graph.css'
 
@@ -16,12 +16,22 @@ const rowHeight = 38
 const colors = ['#76bb8a', '#b694c4', '#8ab2d1', '#e4aa82', '#8ac1ad', '#d3c987']
 const laneColor = (lane: number) => colors[lane % colors.length]
 
-export function Graph({repo, client, selected, onSelect}: {
+export function Graph({repo, client, selected, onSelect, location}: {
+  location?: SourceLocation
   repo: Snapshot; client: WorkbenchClient; selected?: string; onSelect: (commit: Commit) => void
 }) {
   const [smartlog, setSmartlog] = useState(true)
   const [draft, setDraft] = useState(none)
   const [filters, setFilters] = useState(none)
+  useEffect(() => {
+    if (!location) return
+    const range = location.startLine ? String(location.startLine) + ',' + (location.endLine || location.startLine) : ''
+    const next = {...none, path: range ? location.path : '', search: range ? '' : location.commit || '',
+      reference: range ? 'HEAD' : '', mode: range ? 'L' : '', term: range}
+    setSmartlog(false)
+    setDraft(next)
+    setFilters(next)
+  }, [location])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [count, setCount] = useState(0)
@@ -140,7 +150,7 @@ export function Graph({repo, client, selected, onSelect}: {
       <label><input type="checkbox" checked={smartlog} onChange={e => setSmartlog(e.target.checked)}/>Smartlog 聚焦</label>
       <input type="search" aria-label="提交说明或 SHA" placeholder="提交说明或 SHA" value={draft.search} onChange={e => field('search', e.target.value)}/>
       <button type="submit">检索</button>
-      <details><summary>筛选条件</summary><div className="lg-history-filters">
+      <details open={location ? true : undefined}><summary>筛选条件</summary><div className="lg-history-filters">
         <label>作者<input value={draft.author} onChange={e => field('author', e.target.value)} placeholder="姓名或邮箱"/></label>
         <label>分支 / 标签<input value={draft.reference} onChange={e => field('reference', e.target.value)} placeholder="HEAD"/></label>
         <label>文件 / 目录<input value={draft.path} onChange={e => field('path', e.target.value)}/></label>
@@ -150,7 +160,7 @@ export function Graph({repo, client, selected, onSelect}: {
           <option value="">全部</option><option value="S">-S 字符串出现次数</option><option value="G">-G 变更行正则</option>
           <option value="L">-L 函数 / 行演进</option></select></label>
         {draft.mode && <label>{draft.mode === 'L' ? '行区间或函数' : '代码内容'}<input required value={draft.term}
-          placeholder={draft.mode === 'L' ? '如 12,32 或 :函数名' : ''} onChange={e => field('term', e.target.value)}/></label>}
+          placeholder={draft.mode === 'L' ? '-L 12,32 或 :函数名' : ''} onChange={e => field('term', e.target.value)}/></label>}
         <button type="button" onClick={() => { setDraft(none); setFilters({...none}) }}>清除筛选</button>
       </div></details>
     </form>

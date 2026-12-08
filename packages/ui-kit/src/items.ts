@@ -5,7 +5,7 @@ export const sections: { id: Section; title: string; empty: string }[] = [
   {id: 'branches', title: '分支与远端', empty: '尚无分支或远端'},
   {id: 'history', title: '提交历史', empty: '尚无提交'},
   {id: 'shelves', title: '搁置与工作树', empty: '没有搁置或工作树记录'},
-  {id: 'recovery', title: '恢复记录', empty: '尚无操作快照'},
+  {id: 'recovery', title: '恢复与时光机', empty: '尚无操作快照'},
   {id: 'collaboration', title: '协同与插件', empty: '尚无协同项目'},
 ]
 
