@@ -121,6 +121,7 @@ class Forge:
         self.discussions = []
         self.remaining, self.played, self.merged = 1, False, False
         self.approved = False
+        self.page_case = None
         self.race_on_merge = False
         self.community = False
         self.git_requests = 0
@@ -231,11 +232,19 @@ class Forge:
                 if method == "POST":
                     self.approved = body["event"] == "APPROVE"
                     return 200, {"state": "APPROVED"}
+                if self.page_case in ("withdrawal", "overflow"):
+                    if query["page"] == ["1"] or self.page_case == "overflow":
+                        return 200, [{"user": {"login": "owner"}, "state": "APPROVED"}] * 100
+                    return 200, [{"user": {"login": "owner"}, "state": "DISMISSED"}]
                 return 200, [{"user": {"login": "owner"}, "state": "APPROVED"}] if self.approved else []
+            if part == "/pulls/1/commits":
+                first = query["page"] == ["1"]
+                return 200, [{"commit": {"verification": {"verified": first}}}] * (100 if first else 1)
             if part.startswith("/branches/") and part.endswith("/protection"):
                 return 404, {}
             if part.startswith("/rules/branches/"):
-                return 200, [{"type": "required_linear_history"},
+                extra = [{"type": "required_signatures"}] if self.page_case == "unsigned" else []
+                return 200, extra + [{"type": "required_linear_history"},
                              {"type": "pull_request", "parameters": {"required_approving_review_count": 1}},
                              {"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "build"}]}}]
             if part.endswith("/check-runs"):
@@ -453,6 +462,16 @@ def main():
                         assert forge("applySuggestion",id=1,path="src.c",sha=sha,line=2,suggestion="stale",err=True)
                         result["suggestion"]={"encoding":"GBK","eol":"CRLF","finalNewline":False,"sha256":digest}
                     forge("review",id=1,event="APPROVE",sha=sha)
+                    if kind == "github":
+                        for case in ("withdrawal", "unsigned", "overflow"):
+                            server.page_case = case
+                            error = forge("mergeRequest", id=1, sha=sha, method="squash", maxPages=1, err=True)
+                            assert not server.merged
+                            expected = {"withdrawal": "Reviews", "unsigned": "Signed commits", "overflow": "page limit"}
+                            assert expected[case] in error, error
+                        server.page_case = None
+                        result["protectionPagination"] = {"dismissedReview": 101, "unsignedCommit": 101,
+                                                         "incompletePageLimitBlocked": True}
                     pipeline=forge("pipelines",id=1)["pipelines"][0]
                     assert pipeline["stages"][0]["jobs"][0]["id"]==8
                     if kind=="gitlab":

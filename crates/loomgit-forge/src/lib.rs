@@ -185,9 +185,24 @@ impl<'a> Client<'a> {
         self.rest("GET", path, None)
     }
     fn pages(&self, path: &str, key: Option<&str>) -> Result<Vec<Value>> {
+        self.read_pages(path, key, self.max_pages, false)
+    }
+
+    // A partial list is suitable for display, but must never authorize a merge.
+    fn check_pages(&self, path: &str, key: Option<&str>) -> Result<Vec<Value>> {
+        self.read_pages(path, key, 10, true)
+    }
+
+    fn read_pages(
+        &self,
+        path: &str,
+        key: Option<&str>,
+        limit: u64,
+        complete: bool,
+    ) -> Result<Vec<Value>> {
         let separator = if path.contains('?') { '&' } else { '?' };
         let mut all = Vec::new();
-        for page in 1..=self.max_pages {
+        for page in 1..=limit {
             let value = self.get(&format!("{path}{separator}per_page=100&page={page}"))?;
             let items = key
                 .map_or(&value, |k| &value[k])
@@ -195,8 +210,18 @@ impl<'a> Client<'a> {
                 .ok_or("Invalid forge list response")?;
             all.extend(items.iter().cloned());
             if items.len() < 100 {
+                if complete
+                    && value["total_count"]
+                        .as_u64()
+                        .is_some_and(|n| n > all.len() as u64)
+                {
+                    return Err("Incomplete forge protection data".into());
+                }
                 return Ok(all);
             }
+        }
+        if complete {
+            return Err("Forge protection data exceeds the verification page limit".into());
         }
         Ok(all)
     }

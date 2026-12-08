@@ -97,3 +97,35 @@ fn cursor_pins_tips_and_new_queries_see_external_refs() {
         first
     );
 }
+
+#[test]
+fn inserted_function_does_not_inherit_the_previous_occupants_history() {
+    let fixture = tempfile::tempdir().unwrap();
+    let dir = fixture.path();
+    git(dir, &["init", "-b", "main"]);
+    git(dir, &["config", "core.autocrlf", "false"]);
+    let file = dir.join("timer.c");
+    fs::write(&file, "int old(void) { return 0; }\n").unwrap();
+    git(dir, &["add", "."]);
+    git(dir, &["commit", "-m", "original"]);
+    let first = git(dir, &["rev-parse", "HEAD"]);
+    let repo = Repository::open(dir).unwrap();
+    for body in [0, 1] {
+        fs::write(
+            &file,
+            format!("int new_timer(void) {{ return 7; }}\nint old(void) {{ return {body}; }}\n"),
+        )
+        .unwrap();
+        let reply = repo.code_lens(&json!({"path":"timer.c"})).unwrap();
+        let lenses = reply["lenses"].as_array().unwrap();
+        assert_eq!(lenses.len(), 2);
+        assert_eq!(lenses[0]["count"], 0);
+        assert_eq!(lenses[0]["author"], "");
+        assert_eq!(lenses[0]["commit"], "");
+        assert!(lenses[0]["historyStart"].is_null());
+        assert!(lenses[0]["historyEnd"].is_null());
+        assert_eq!(lenses[1]["commit"], first);
+        assert_eq!(lenses[1]["historyStart"], 1);
+        assert_eq!(lenses[1]["historyEnd"], 1);
+    }
+}

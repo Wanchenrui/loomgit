@@ -93,7 +93,7 @@ fn policy(c: &Client, base: &str) -> Result<Value> {
     )
 }
 fn approvals(c: &Client, path: &str, required: u64) -> Result<Value> {
-    let reviews = c.pages(&format!("{path}/reviews"), None)?;
+    let reviews = c.check_pages(&format!("{path}/reviews"), None)?;
     let mut by_user = BTreeMap::new();
     for review in reviews {
         if let (Some(login), Some(state)) =
@@ -139,11 +139,11 @@ fn preflight(c: &Client, p: &Value) -> Result<Value> {
         rows.push(json!({"name":"Review threads","ok":unresolved==0,"detail":unresolved}));
     }
     if list(&rule["contexts"]).next().is_some() {
-        let runs = c.pages(
+        let runs = c.check_pages(
             &format!("/commits/{head}/check-runs?filter=latest"),
             Some("check_runs"),
         )?;
-        let statuses = c.pages(&format!("/commits/{head}/statuses"), None)?;
+        let statuses = c.check_pages(&format!("/commits/{head}/statuses"), None)?;
         for context in list(&rule["contexts"]) {
             let matching: Vec<_> = runs.iter().filter(|r| r["name"] == *context).collect();
             let status = statuses.iter().find(|r| r["context"] == *context);
@@ -162,8 +162,11 @@ fn preflight(c: &Client, p: &Value) -> Result<Value> {
         rows.push(json!({"name":"Linear history","ok":p["method"].as_str().is_none_or(|m|m!="merge"),"detail":"squash / rebase"}));
     }
     if rule["signed"] == true {
-        let commits = c.pages(&format!("{path}/commits"), None)?;
+        let commits = c.check_pages(&format!("{path}/commits"), None)?;
         let signed = !commits.is_empty()
+            && pr["commits"]
+                .as_u64()
+                .is_none_or(|n| n == commits.len() as u64)
             && commits
                 .iter()
                 .all(|v| v["commit"]["verification"]["verified"] == true);

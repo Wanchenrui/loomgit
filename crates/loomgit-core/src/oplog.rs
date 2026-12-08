@@ -19,11 +19,16 @@ use std::{
 use uuid::Uuid;
 
 type Map = BTreeMap<String, String>;
+#[derive(Clone)]
+struct Operation {
+    method: String,
+    module: Option<String>,
+}
 thread_local! {
-    static OPERATION:RefCell<Option<String>>=const {RefCell::new(None)};
+    static OPERATION:RefCell<Option<Operation>>=const {RefCell::new(None)};
 }
 pub fn with_operation<T>(method: &str, p: &Value, run: impl FnOnce() -> T) -> T {
-    struct Reset(Option<String>);
+    struct Reset(Option<Operation>);
     impl Drop for Reset {
         fn drop(&mut self) {
             OPERATION.with(|op| op.replace(self.0.take()));
@@ -46,7 +51,16 @@ pub fn with_operation<T>(method: &str, p: &Value, run: impl FnOnce() -> T) -> T 
                 .iter()
                 .all(|s| matches!(s["operation"].as_str(), Some("push" | "fetch" | "reflog")))
         }));
-    let _guard = Reset(OPERATION.with(|op| op.replace(track.then(|| method.to_owned()))));
+    let _guard = Reset(OPERATION.with(|op| {
+        op.replace(track.then(|| Operation {
+            method: method.to_owned(),
+            module: if method.starts_with("submodule.") {
+                p["path"].as_str().map(str::to_owned)
+            } else {
+                None
+            },
+        }))
+    }));
     run()
 }
 
@@ -216,8 +230,21 @@ impl Image {
             }
             Ok(())
         };
+        #[cfg(unix)]
+        let mut links = Map::new();
         for name in names {
             let path = repo.cwd.join(name);
+            #[cfg(unix)]
+            if path.is_symlink() {
+                use std::os::unix::ffi::OsStrExt;
+                patch::io::checked_path(repo, name, true)?;
+                let link = fs::read_link(&path).map_err(error)?;
+                let id = native
+                    .write_blob(link.as_os_str().as_bytes())
+                    .map_err(error)?;
+                links.insert(name.to_owned(), format!("120000 {id}"));
+                continue;
+            }
             if !path.is_file() || path.is_symlink() {
                 continue;
             }
@@ -229,6 +256,8 @@ impl Image {
             size += name.len() + 3;
         }
         flush(&mut batch)?;
+        #[cfg(unix)]
+        files.extend(links);
         Ok(Self {
             refs,
             files,
@@ -320,6 +349,33 @@ impl Image {
         Ok(data.to_string())
     }
 
+    fn compensate(&self, repo: &Repository, target: &Self) -> Result<()> {
+        // Reverse only writes which reached their intended postimage. An unrelated
+        // edit made during undo belongs to the user, including a concurrent edit
+        // that caused the raw file preimage check to fail.
+        let mut actual = Self::capture(repo)?;
+        fn restrict(observed: &mut Map, original: &Map, intended: &Map) {
+            let unrelated: Vec<_> = changed(observed, intended)
+                .into_iter()
+                .map(str::to_owned)
+                .collect();
+            for key in unrelated {
+                if let Some(value) = original.get(&key) {
+                    observed.insert(key, value.clone());
+                } else {
+                    observed.remove(&key);
+                }
+            }
+        }
+        restrict(&mut actual.files, &self.files, &target.files);
+        restrict(&mut actual.refs, &self.refs, &target.refs);
+        restrict(&mut actual.state, &self.state, &target.state);
+        if actual.linked != target.linked {
+            actual.linked.clone_from(&self.linked);
+        }
+        self.restore(repo, &actual)
+    }
+
     fn restore(&self, repo: &Repository, current: &Self) -> Result<()> {
         let native = repo.native(true)?;
         let paths = changed(&self.files, &current.files);
@@ -330,7 +386,11 @@ impl Image {
             Ok(Some((mode.into(), blob(&native, id)?)))
         };
         for name in paths {
-            patch::work_path(repo, name)?;
+            let link = current
+                .files
+                .get(name)
+                .is_some_and(|v| v.starts_with("120000 "));
+            patch::io::checked_path(repo, name, link)?;
             edits.push((
                 name,
                 image(current.files.get(name))?,
@@ -433,6 +493,90 @@ fn update_refs(repo: &Repository, commands: &str) -> Result<()> {
     Ok(())
 }
 
+// The local config can contain credentials. Keep it out of Git objects,
+// bundle exports and the public journal. The sidecar shares the event lifetime.
+#[derive(Serialize, Deserialize)]
+struct Module {
+    config: Vec<u8>,
+    child_config: Option<Vec<u8>>,
+    child: Option<Image>,
+}
+
+fn sidecar(repo: &Repository, id: &str) -> Result<PathBuf> {
+    Uuid::parse_str(id).map_err(error)?;
+    Ok(repo
+        .git_dir
+        .join("loomgit")
+        .join(format!("module-{id}.json")))
+}
+
+impl Module {
+    fn capture(repo: &Repository, path: &str) -> Result<Self> {
+        let config = fs::read(repo.common_dir.join("config")).map_err(error)?;
+        let target = patch::work_path(repo, path)?;
+        if !target.join(".git").exists() {
+            return Ok(Self {
+                config,
+                child_config: None,
+                child: None,
+            });
+        }
+        let child = repo.child(path)?;
+        Ok(Self {
+            config,
+            child_config: Some(fs::read(child.common_dir.join("config")).map_err(error)?),
+            child: Some(Image::capture(&child)?),
+        })
+    }
+
+    fn signature(&self) -> Result<String> {
+        self.signature_with_config(&self.config)
+    }
+
+    fn signature_with_config(&self, config: &[u8]) -> Result<String> {
+        let child = self.child.as_ref().map(Image::signature).transpose()?;
+        Ok(loomgit_patch::sha256(
+            &serde_json::to_vec(&(config, &self.child_config, child)).map_err(error)?,
+        ))
+    }
+
+    fn restore(&self, repo: &Repository, path: &str, current: &Self) -> Result<()> {
+        match (&self.child, &current.child) {
+            (Some(target), Some(from)) => {
+                let child = repo.child(path)?;
+                child.with_write(|| {
+                    if Image::capture(&child)?.signature()? != from.signature()? {
+                        return Err("子模块内容已变化，已停止撤销。".into());
+                    }
+                    target.restore(&child, from)?;
+                    if let Some(config) = &self.child_config {
+                        if self.child_config != current.child_config {
+                            atomic(&child.common_dir.join("config"), config)?;
+                        }
+                    }
+                    Ok(())
+                })?;
+            }
+            (None, Some(_)) => {
+                let child = repo.child(path)?;
+                if !child
+                    .git(&["status", "--porcelain", "--ignored", "-z"])?
+                    .is_empty()
+                {
+                    return Err("子模块包含未保存的文件，已停止撤销。".into());
+                }
+                repo.git(&["--literal-pathspecs", "submodule", "deinit", "--", path])?;
+            }
+            (Some(_), None) => return Err("子模块工作树已移除。".into()),
+            (None, None) => {}
+        }
+        if self.config != current.config || self.child.is_none() && current.child.is_some() {
+            atomic(&repo.common_dir.join("config"), &self.config)?;
+        }
+        Ok(())
+    }
+}
+
 fn journal(repo: &Repository) -> PathBuf {
     repo.git_dir.join("loomgit/oplog.jsonl")
 }
@@ -454,7 +598,16 @@ fn publish(repo: &Repository, entries: &[Value]) -> Result<()> {
     }
     atomic(&journal(repo), &data)
 }
-fn release(repo: &Repository, id: &str) -> Result<()> {
+fn release(repo: &Repository, id: &str, module: Option<&str>) -> Result<()> {
+    if let Some(path) = module {
+        let file = sidecar(repo, id)?;
+        if file.is_file() {
+            fs::remove_file(file).map_err(error)?;
+        }
+        if let Ok(child) = repo.child(path) {
+            release(&child, id, None)?;
+        }
+    }
     Uuid::parse_str(id).map_err(error)?;
     let commands = repo.git(&[
         "for-each-ref",
@@ -469,17 +622,37 @@ fn release(repo: &Repository, id: &str) -> Result<()> {
 
 impl Repository {
     pub(crate) fn record_operation<T>(&self, action: impl FnOnce() -> Result<T>) -> Result<T> {
-        let Some(method) = OPERATION.with(|op| op.borrow().clone()) else {
+        let Some(Operation { method, module }) = OPERATION.with(|op| op.borrow().clone()) else {
             return action();
         };
         let mut entries = records(self)?;
         let before = Image::capture(self)?;
         let id = Uuid::new_v4().to_string();
         let saved = before.save(self, &id)?;
+        let module = module.as_deref();
+        let child_before = if let Some(path) = module {
+            let snapshot = Module::capture(self, path)?;
+            if let Some(child) = &snapshot.child {
+                child.save(&self.child(path)?, &id)?;
+            }
+            atomic(
+                &sidecar(self, &id)?,
+                &serde_json::to_vec(&snapshot).map_err(error)?,
+            )?;
+            Some(snapshot.signature()?)
+        } else {
+            None
+        };
+        // The parent owns the event, including a nested child commit.
+        let context = OPERATION.with(|op| op.take());
         let result = action();
+        OPERATION.with(|op| op.replace(context));
         let after = Image::capture(self)?;
-        if before.equivalent(&after) {
-            release(self, &id)?;
+        let child_after = module
+            .map(|path| Module::capture(self, path)?.signature())
+            .transpose()?;
+        if before.equivalent(&after) && child_before == child_after {
+            release(self, &id, module)?;
             return result;
         }
         let mut paths: BTreeSet<String> = changed(&before.files, &after.files)
@@ -487,6 +660,9 @@ impl Repository {
             .chain(changed(&before.staged, &after.staged))
             .map(str::to_owned)
             .collect();
+        if let Some(path) = module {
+            paths.insert(path.to_owned());
+        }
         let ledger = |image: &Image| -> Result<Value> {
             let Some(hash) = image.state.get("loomgit/changelists.json") else {
                 return Ok(Value::Null);
@@ -544,7 +720,7 @@ impl Repository {
         let signature = after.signature()?;
         entries.push(
             json!({"id":id,"method":method,"timestamp":chrono::Utc::now().timestamp_millis(),
-            "paths":paths,"image":saved,"after":signature}),
+            "paths":paths,"image":saved,"after":signature,"module":module,"moduleAfter":child_after}),
         );
         let expired = if entries.len() > 100 {
             Some(entries.remove(0))
@@ -553,7 +729,7 @@ impl Repository {
         };
         publish(self, &entries)?;
         if let Some(old) = expired {
-            release(self, text(&old, "id")?)?;
+            release(self, text(&old, "id")?, old["module"].as_str())?;
         }
         result
     }
@@ -613,15 +789,49 @@ impl Repository {
                 }
                 target = load(next)?;
             }
-            let restore = target
-                .restore(self, &current)
-                .and_then(|_| publish(self, &entries[..index]));
+            let mut modules = BTreeMap::<String, (Module, Module)>::new();
+            let mut config = None;
+            for entry in entries[index..].iter().rev() {
+                let Some(path) = entry["module"].as_str() else {
+                    continue;
+                };
+                let original = Module::capture(self, path)?;
+                let expected = modules.get(path).map(|pair| &pair.0).unwrap_or(&original);
+                let expected_config = config.as_ref().unwrap_or(&expected.config);
+                if entry["moduleAfter"] != expected.signature_with_config(expected_config)? {
+                    return Err("子模块在操作后发生变化，已停止撤销。".into());
+                }
+                let previous: Module = serde_json::from_slice(
+                    &fs::read(sidecar(self, text(entry, "id")?)?).map_err(error)?,
+                )
+                .map_err(error)?;
+                config = Some(previous.config.clone());
+                modules.insert(path.to_owned(), (previous, original));
+            }
+            let restore = (|| {
+                target.restore(self, &current)?;
+                for (path, (before, after)) in &modules {
+                    before.restore(self, path, after)?;
+                }
+                if let Some(bytes) = &config {
+                    if fs::read(self.common_dir.join("config")).map_err(error)? != *bytes {
+                        atomic(&self.common_dir.join("config"), bytes)?;
+                    }
+                }
+                publish(self, &entries[..index])
+            })();
             if let Err(e) = restore {
-                current.restore(self, &Image::capture(self)?)?;
+                for (path, (_, original)) in &modules {
+                    let actual = Module::capture(self, path)?;
+                    if actual.signature()? != original.signature()? {
+                        original.restore(self, path, &actual)?;
+                    }
+                }
+                current.compensate(self, &target)?;
                 return Err(e);
             }
             for entry in entries.drain(index..) {
-                release(self, text(&entry, "id")?)?;
+                release(self, text(&entry, "id")?, entry["module"].as_str())?;
             }
             self.snapshot()
         })

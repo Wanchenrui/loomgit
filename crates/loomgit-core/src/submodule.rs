@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use std::fs;
 
 impl Repository {
-    fn child(&self, path: &str) -> Result<Repository> {
+    pub(crate) fn child(&self, path: &str) -> Result<Repository> {
         let target = work_path(self, path)?;
         let repo = Repository::open(&target)?;
         if repo.cwd != dunce::canonicalize(&target).map_err(|e| e.to_string())?

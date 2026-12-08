@@ -17,10 +17,10 @@ fn image(native: &gix::Repository, name: &str, data: Option<(&str, &[u8])>) -> R
             .map_err(|e| e.to_string())?
             .detach();
         entries.push(Entry {
-            mode: if mode == "100755" {
-                EntryKind::BlobExecutable
-            } else {
-                EntryKind::Blob
+            mode: match mode {
+                "100755" => EntryKind::BlobExecutable,
+                "120000" => EntryKind::Link,
+                _ => EntryKind::Blob,
             }
             .into(),
             filename: name.into(),
@@ -34,6 +34,16 @@ fn image(native: &gix::Repository, name: &str, data: Option<(&str, &[u8])>) -> R
 }
 
 fn verify(repo: &Repository, path: &str, data: Option<(&str, &[u8])>) -> Result<()> {
+    #[cfg(unix)]
+    if let Some(("120000", bytes)) = data {
+        use std::os::unix::ffi::OsStrExt;
+        let target = crate::patch::io::checked_path(repo, path, true)?;
+        let link = fs::read_link(target).map_err(|e| e.to_string())?;
+        if link.as_os_str().as_bytes() != bytes {
+            return Err("符号链接已变化，请刷新后重试。".into());
+        }
+        return Ok(());
+    }
     let target = work_path(repo, path)?;
     let Some((_, bytes)) = data else {
         return match fs::symlink_metadata(target) {
@@ -83,7 +93,7 @@ pub(crate) fn replace(
     if before == after {
         return Ok(());
     }
-    let target = work_path(repo, path)?;
+    let target = crate::patch::io::checked_path(repo, path, matches!(before, Some(("120000", _))))?;
     let parent = target.parent().ok_or("工作树路径无效。")?;
     let name = target
         .file_name()

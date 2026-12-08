@@ -121,7 +121,7 @@ impl Repository {
         let source = format.codec.decode(&work.bytes).0;
         let declarations = loomgit_patch::merge::declarations(path, &source);
         let mut lenses = Vec::new();
-        let current = loomgit_patch::lines(&head.bytes).len();
+        let mut previous = None;
         let mut offsets = vec![None; lines(&work.bytes).len()];
         let mut normalized = Vec::new();
         for line in lines(&work.bytes) {
@@ -138,13 +138,22 @@ impl Repository {
                 .unwrap_or_default()
                 .iter()
                 .flatten();
-            let first = mapped.next().copied().unwrap_or(start);
-            let last = mapped
-                .last()
-                .copied()
-                .unwrap_or(end.min(current))
-                .max(first);
-            let history = if first <= current {
+            let range = if let Some(&first) = mapped.next() {
+                Some((first, mapped.last().copied().unwrap_or(first)))
+            } else {
+                // Fully edited one-line declarations have no equal rows. Resolve
+                // by a unique declaration name, never by a reused line number.
+                let old = previous.get_or_insert_with(|| {
+                    let text = format.codec.decode(&head.bytes).0;
+                    loomgit_patch::merge::declarations(path, &text)
+                });
+                let mut matches = old.iter().filter(|entry| entry.0 == name);
+                match (matches.next(), matches.next()) {
+                    (Some((_, first, last)), None) => Some((*first, *last)),
+                    _ => None,
+                }
+            };
+            let history = if let Some((first, last)) = range {
                 self.git(&[
                     "log",
                     "--no-patch",
@@ -165,7 +174,7 @@ impl Repository {
                 .unwrap_or_default();
             lenses.push(
                 json!({"name":name,"startLine":start,"endLine":end,"count":history.lines().count(),
-                "commit":commit,"author":author,"historyStart":first,"historyEnd":last}),
+                "commit":commit,"author":author,"historyStart":range.map(|r| r.0),"historyEnd":range.map(|r| r.1)}),
             );
         }
         Ok(json!({"lenses":lenses}))

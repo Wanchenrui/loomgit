@@ -80,7 +80,12 @@ function registerEditor(own, rpc, currentRoot, navigate) {
     const {lenses} = await rpc('repository.codeLens', {repoPath,path}).catch(() => ({lenses:[]}))
     const enclosing = lenses.filter(f => f.startLine <= line && line <= f.endLine)
       .sort((a,b) => (a.endLine - a.startLine) - (b.endLine - b.startLine))[0]
-    if (repoPath === currentRoot()) navigate({repoPath,path,startLine:enclosing?.historyStart ?? line,endLine:enclosing?.historyEnd ?? line})
+    if (repoPath !== currentRoot()) return
+    if (enclosing && !enclosing.count) {
+      void vscode.window.showInformationMessage('当前声明尚无提交历史。')
+      return
+    }
+    navigate({repoPath,path,startLine:enclosing?.historyStart ?? line,endLine:enclosing?.historyEnd ?? line})
   }
   own(vscode.commands.registerCommand(historyCommand, history),
     vscode.languages.registerCodeLensProvider(sourceLanguages.map(language => ({scheme:'file',language})), {
@@ -90,7 +95,7 @@ function registerEditor(own, rpc, currentRoot, navigate) {
         if (!file || document.isDirty || !settings().get('codeLens',true) || token.isCancellationRequested) return []
         const {lenses} = await rpc('repository.codeLens',file).catch(() => ({lenses:[]}))
         if (token.isCancellationRequested || document.isDirty || currentRoot() !== file.repoPath) return []
-        return lenses.filter(f => f.startLine > 0 && f.startLine <= document.lineCount).map(f =>
+        return lenses.filter(f => f.count > 0 && f.startLine > 0 && f.startLine <= document.lineCount).map(f =>
           new vscode.CodeLens(new vscode.Range(f.startLine-1,0,f.startLine-1,0), {
             title:'演进 ' + f.count + ' 次' + (f.author ? '  ' + f.author : ''),
             command:historyCommand, arguments:[{...file,startLine:f.historyStart ?? f.startLine,endLine:f.historyEnd ?? f.endLine}]

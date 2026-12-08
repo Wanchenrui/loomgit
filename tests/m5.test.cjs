@@ -110,14 +110,16 @@ test('GBK single line, basket, commit, isolated bundle/patch delivery and byte-e
   assert.equal(sha(fs.readFileSync(path.join(clone,name))),tip.work)
   const journal = (await rpc('oplog.list')).entries
   assert.deepEqual(journal.slice(0,3).map(e => e.method),['plan.execute','changelist.assign','repository.applyPatch'])
+  const undo = process.env.LOOMGIT_M5_WEB ? await keyboardUndo(t,repoPath,rpc) : () => rpc('oplog.undo')
   const restored = []
   for (const expected of before.reverse()) {
     const start = performance.now()
-    await rpc('oplog.undo')
+    const key = restored.length === 1 ? 'Control+z' : 'z'
+    await undo(key)
     const milliseconds = performance.now()-start
     const actual = image()
     assert.deepEqual(actual,expected)
-    restored.push({expected,actual,milliseconds})
+    restored.push({expected,actual,milliseconds,trigger:process.env.LOOMGIT_M5_WEB ? key : 'oplog.undo'})
   }
   const proof = {tip,restored,bundle:sha(fs.readFileSync(bundle)),patch:sha(fs.readFileSync(patch))}
   if (process.env.LOOMGIT_M5_REPORT) fs.writeFileSync(process.env.LOOMGIT_M5_REPORT,JSON.stringify(proof,null,2)+'\n')
@@ -152,3 +154,64 @@ test('missing bundle base is rejected and conflicting patch enters the am sequen
   assert.equal(abort.ok,true)
   assert.equal(fs.readFileSync(file,'utf8'),'int value(void) { return 3; }\n')
 })
+
+test('undo restores a tracked symbolic link without following its target', {skip:process.platform==='win32'}, async t => {
+  const {repoPath, rpc, name, file} = await fixture(t)
+  const link = path.join(repoPath,'alias.c')
+  const bytes = fs.readFileSync(file)
+  git(repoPath,'branch','without-link')
+  fs.symlinkSync(name,link)
+  git(repoPath,'add','alias.c')
+  git(repoPath,'commit','-qm','add symlink')
+  const switched = await rpc('plan.execute',{steps:[{operation:'switch',params:{branch:'without-link'}}]})
+  assert.equal(switched.ok,true)
+  assert.equal(fs.existsSync(link),false)
+  await rpc('oplog.undo')
+  assert.equal(fs.readlinkSync(link),name)
+  assert.deepEqual(fs.readFileSync(file),bytes)
+})
+
+async function keyboardUndo(t, repoPath, rpc) {
+  const {chromium} = require('playwright-core')
+  const web = path.resolve(process.env.LOOMGIT_M5_WEB)
+  const browser = await chromium.launch({headless:true, executablePath:process.env.LOOMGIT_BROWSER})
+  t.after(() => browser.close())
+  const page = await browser.newPage({viewport:{width:1100,height:840}})
+  page.setDefaultTimeout(90000)
+  let completed = 0
+  await page.exposeFunction('loomRpc',async frame => {
+    if (!frame.jsonrpc) return
+    let reply
+    try {
+      const result = await rpc(frame.method,frame.params)
+      if (frame.method === 'oplog.undo') completed++
+      reply = {id:frame.id,result}
+    } catch (e) {
+      reply = {id:frame.id,error:{message:e.message}}
+    }
+    await page.evaluate(data => window.dispatchEvent(new MessageEvent('message',{data})),reply)
+  })
+  await page.addInitScript(root => {
+    window.loomgitRepo = root
+    window.acquireVsCodeApi = () => ({postMessage:frame => window.loomRpc(frame)})
+  },repoPath)
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    const file = path.resolve(web,'.'+decodeURIComponent(url.pathname))
+    if (url.hostname !== 'loomgit.test' || !file.startsWith(web+path.sep) || !fs.existsSync(file)) return route.abort()
+    await route.fulfill({path:file})
+  })
+  await page.goto('http://loomgit.test/index.html')
+  await page.locator('[data-section=recovery]').click()
+  await page.locator('.lg-oplog button').first().waitFor()
+  return async key => {
+    const count = await page.locator('.lg-oplog button').count()
+    const previous = completed
+    await page.locator('.loomgit').focus()
+    await page.keyboard.press(key)
+    await page.waitForFunction(n => document.querySelectorAll('.lg-oplog button').length === n-1 ||
+      document.querySelector('.lg-alert'), count)
+    assert.equal(await page.locator('.lg-alert').count(),0,await page.locator('.lg-alert').allTextContents().then(t=>t.join(' ')))
+    assert.equal(completed,previous+1)
+  }
+}

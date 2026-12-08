@@ -53,7 +53,7 @@ async function prepareEditorFixture(hostEnv) {
 async function exerciseEditor(page,work) {
   const select = async name => {
     await page.keyboard.press('Control+p')
-    const input = page.locator('.quick-input-widget input').first()
+    const input = page.locator('.quick-input-widget input:visible').first()
     await input.fill(name)
     await page.locator('.quick-input-widget .monaco-list-row').filter({hasText:name}).first().click()
     await page.locator('.tabs-container .tab.active').filter({hasText:name}).waitFor()
@@ -75,8 +75,8 @@ async function exerciseEditor(page,work) {
   const tree = header.locator('..').locator('.monaco-list-row')
   const lens = await select(sources[1])
   await tree.filter({hasText:'fixture'}).first().waitFor()
-  await page.keyboard.press('Control+k')
-  await page.keyboard.press('Control+i')
+  const word = page.locator('.monaco-editor.focused .view-line span').filter({hasText:'return'}).last()
+  await word.hover()
   await page.getByText('在织仓图谱查看',{exact:true}).first().waitFor({timeout:20000})
   await page.getByText('查看函数演进',{exact:true}).first().waitFor({timeout:20000})
   await page.keyboard.press('Escape')
@@ -85,6 +85,8 @@ async function exerciseEditor(page,work) {
     inputs.some(input => input.value==='cursor.ts') && inputs.some(input => input.value==='1,3')
   ),'CodeLens history -L 1,3:cursor.ts',30000)
   await work.locator('.loomgit').press('Escape')
+  await page.locator('.tabs-container .tab.active').filter({hasText:sources[1]}).waitFor()
+  await page.locator('.monaco-editor.focused').first().waitFor()
   await select(sources[0])
   for (const label of ['fixture','恢复点','回收站原件']) {
     await tree.filter({hasText:label}).first().click()
@@ -139,9 +141,10 @@ async function run() {
   }
   const installation = editorTests ? await prepareEditorFixture(hostEnv) : {}
   const app = await electron.launch({executablePath:code,env:hostEnv,cwd:scratch,args:[
-    ...launchArgs,'--new-window','--skip-release-notes','--skip-welcome','--disable-workspace-trust',
+    ...launchArgs,...(windows ? [] : ['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']),'--new-window','--skip-release-notes','--skip-welcome','--disable-workspace-trust',
     '--disable-updates','--disable-telemetry',...(mode === 'standalone' ? ['--disable-extension','vscode.git'] : []),repo,'--goto',main+':2:3'
   ],timeout:120000})
+  const proc=app.process()
   let page, work
   try {
     page = await app.firstWindow({timeout:120000})
@@ -189,19 +192,27 @@ async function run() {
     assert.equal(fs.statSync(cache,{bigint:true}).mtimeNs,original)
     assert.deepEqual(fs.readFileSync(cache),Buffer.from([0xff,0,1,2]))
     await row.click()
-    const observeWindow=()=>app.evaluate(({app})=>{
-      const times={created:0,shown:0}
-      globalThis.loomgitWorktreeWindowTimes=times
-      app.once('browser-window-created',(_event,window)=>{
-        times.created=Date.now()
-        if(window.isVisible()) times.shown=times.created
-        else window.once('show',()=>{times.shown=Date.now()})
+    const observeWindow = () => app.evaluate(({app}) => {
+      // Keep the click boundary and the native visibility observation on one monotonic clock.
+      const times = {submitted:performance.now(),created:0,shown:0}
+      globalThis.loomgitWorktreeWindowTimes = times
+      app.once('browser-window-created',(_event,window) => {
+        times.created = performance.now()
+        const check = () => {
+          if (window.isDestroyed()) return
+          if (window.isVisible()) times.shown = performance.now()
+          else if (performance.now() - times.submitted < 15000) setTimeout(check,5)
+        }
+        check()
       })
     })
-    await observeWindow()
+    const windowTimes = () => timed(async () => {
+      const times = await app.evaluate(() => globalThis.loomgitWorktreeWindowTimes)
+      return times.shown && times
+    },'native BrowserWindow.isVisible()',16000)
     const openButton=work.getByRole('button',{name:'在新窗口打开',exact:true})
-    await openButton.evaluate(button=>button.addEventListener('click',()=>{window.loomgitWorktreeSubmitted=Date.now()},
-      {capture:true,once:true}))
+    await openButton.waitFor()
+    await observeWindow()
     const started=Date.now()
     await openButton.click()
     const next=await timed(async()=> {
@@ -225,8 +236,8 @@ async function run() {
       }
     },'verified repository in new VS Code window')
     const openWorktreeMs=Date.now()-started
-    const submitted=await work.evaluate(()=>window.loomgitWorktreeSubmitted)
-    const events=await app.evaluate(()=>globalThis.loomgitWorktreeWindowTimes)
+    const events=await windowTimes()
+    const submitted=events.submitted
     assert.ok(submitted>0 && events.created>=submitted && events.shown>=events.created)
     const electronCreatedMs=events.created-submitted, electronShownMs=events.shown-submitted
     assert.equal(fs.statSync(cache,{bigint:true}).mtimeNs,original)
@@ -248,16 +259,12 @@ async function run() {
       git('worktree','add','--quiet','--detach','--',existing,'HEAD')
       env.LOOMGIT_TEST_WORKTREE=existing
       await observeWindow()
-      const launched=Date.now()
       call(windows ? '--new-window "%LOOMGIT_TEST_WORKTREE%"' : ['--new-window',existing])
       const direct=await timed(()=>app.windows().find(w=>w!==page),'direct CLI window')
       await direct.locator('.monaco-workbench').waitFor()
       await direct.waitForFunction(()=>document.title.includes('worktree-cli'))
-      const host=await timed(async()=>{
-        const value=await app.evaluate(()=>globalThis.loomgitWorktreeWindowTimes)
-        return value.shown>=launched && value
-      },'direct CLI window shown')
-      cli={electronCreatedMs:host.created-launched,electronShownMs:host.shown-launched}
+      const host=await windowTimes()
+      cli={electronCreatedMs:host.created-host.submitted,electronShownMs:host.shown-host.submitted}
       await direct.close()
       await page.bringToFront()
     }
@@ -327,7 +334,6 @@ async function run() {
     console.error('Fixture:',scratch,'UI:',await page?.locator('body').innerText().then(s=>s.slice(-2400)).catch(()=>''),'workbench:', await work?.locator('body').innerText().then(s=>s.slice(-1500)).catch(()=>''))
     throw e
   } finally {
-    const proc=app.process()
     if(proc.exitCode===null && proc.signalCode===null) {
       // Closing the second window can race the CDP close event on Windows.
       const exited=new Promise(resolve=>proc.once('exit',resolve))

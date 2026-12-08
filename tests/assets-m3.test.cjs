@@ -106,6 +106,10 @@ test('submodule pointer drift is blocked and child commit stages the reviewed pa
   await assert.rejects(r.call('submodule.commitLink',{path:'driver',head:m.head,index:m.index}),/回退/)
   await r.call('submodule.update',{path:'driver'})
   assert.equal(git(sub,'rev-parse','HEAD'),original)
+  await r.call('oplog.undo')
+  assert.equal(git(sub,'rev-parse','HEAD'),m.head)
+  await r.call('submodule.update',{path:'driver'})
+  assert.equal(git(sub,'rev-parse','HEAD'),original)
   // Simulate a same-size edit on a filesystem with one-second timestamp precision.
   const driver=path.join(sub,'driver.h'), stamp=Math.floor(Date.now()/1000)-10
   git(sub,'config','core.trustctime','false');git(sub,'config','core.checkStat','minimal')
@@ -126,6 +130,17 @@ test('submodule pointer drift is blocked and child commit stages the reviewed pa
   assert.equal(git(sub,'status','--porcelain'),'?? debug.cfg')
   assert.doesNotMatch(git(sub,'ls-tree','-r','HEAD'),/debug.cfg/)
   assert.equal(r.git('rev-parse','HEAD:driver'),original)
+  await r.call('oplog.undo')
+  assert.equal(r.git('rev-parse',':driver'),original)
+  assert.equal(git(sub,'rev-parse','HEAD'),original)
+  assert.equal(git(sub,'show',':driver.h'),'v1')
+  assert.equal(await fs.readFile(driver,'utf8'),'v2\n')
+  assert.equal(await fs.readFile(path.join(sub,'debug.cfg'),'utf8'),'local only')
+  r.git('config','submodule.driver.url','local-before-sync')
+  await r.call('submodule.sync',{path:'driver'})
+  assert.notEqual(r.git('config','submodule.driver.url'),'local-before-sync')
+  await r.call('oplog.undo')
+  assert.equal(r.git('config','submodule.driver.url'),'local-before-sync')
 })
 
 test('stash selectors survive deletion and recovery, tag variants and bisect use genuine Git state',async t=>{

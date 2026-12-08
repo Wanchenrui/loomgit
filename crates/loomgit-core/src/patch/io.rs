@@ -12,6 +12,11 @@ pub(crate) struct Entry {
 }
 
 pub(crate) fn work_path(repo: &Repository, name: &str) -> Result<PathBuf> {
+    checked_path(repo, name, false)
+}
+
+// Only raw preimage verification may inspect a symlink at the final component.
+pub(crate) fn checked_path(repo: &Repository, name: &str, link_leaf: bool) -> Result<PathBuf> {
     if name.is_empty()
         || name.contains(['\\', ':', '\0'])
         || name.split('/').any(|s| {
@@ -36,7 +41,7 @@ pub(crate) fn work_path(repo: &Repository, name: &str) -> Result<PathBuf> {
                 let link = std::os::windows::fs::MetadataExt::file_attributes(&m) & 0x400 != 0;
                 #[cfg(not(windows))]
                 let link = m.file_type().is_symlink();
-                if link {
+                if link && !(link_leaf && location == repo.cwd.join(name)) {
                     return Err("行级操作仅支持普通文件。".into());
                 }
             }
