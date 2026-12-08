@@ -606,3 +606,60 @@ pub fn provisional(
     }
     Some(result)
 }
+
+/// Use the same grammar selection and declarator rules as the merge engine.
+pub fn declarations(path: &str, text: &str) -> Vec<(String, usize, usize)> {
+    let mut result = Vec::new();
+    let mut parser = Parser::new();
+    let Some(grammar) = language(path) else {
+        return result;
+    };
+    if parser.set_language(&grammar).is_err() {
+        return result;
+    }
+    let Some(tree) = parser.parse(text, None) else {
+        return result;
+    };
+    let mut cursor = tree.walk();
+    loop {
+        let node = cursor.node();
+        let declaration = match node.kind() {
+            "function_definition"
+            | "function_declaration"
+            | "method_definition"
+            | "method_declaration"
+            | "constructor_declaration"
+            | "function_item"
+            | "struct_item"
+            | "struct_specifier"
+            | "class_specifier"
+            | "class_declaration"
+            | "class_definition"
+            | "generator_function_declaration" => true,
+            "pair" if path.ends_with(".json") => true,
+            "variable_declarator" | "pair" => node
+                .child_by_field_name("value")
+                .is_some_and(|v| matches!(v.kind(), "arrow_function" | "function_expression")),
+            _ => false,
+        };
+        if declaration {
+            if let Some(name) = identifier(node).or_else(|| node.child_by_field_name("key")) {
+                if let Ok(label) = name.utf8_text(text.as_bytes()) {
+                    result.push((
+                        label.into(),
+                        node.start_position().row + 1,
+                        node.end_position().row + 1,
+                    ));
+                }
+            }
+        }
+        if cursor.goto_first_child() {
+            continue;
+        }
+        while !cursor.goto_next_sibling() {
+            if !cursor.goto_parent() {
+                return result;
+            }
+        }
+    }
+}

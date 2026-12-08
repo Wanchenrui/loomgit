@@ -14,6 +14,7 @@ SOURCE = "crates/loomgit-plugin-host/src/lib.rs"
 BASELINE = """use serde_json::Value;
 use std::path::Path;
 type Result<T> = std::result::Result<T, String>;
+pub fn assistant(_: &Path, _: &loomgit_core::Repository, _: &str, _: &Value) -> Result<Value> { Ok(Value::Null) }
 pub fn list(_: &Path, _: &Path) -> Result<Value> { Ok(Value::Null) }
 pub fn toggle(_: &Path, _: &Path, _: &str, _: Option<bool>, _: Option<bool>) -> Result<Value> { Ok(Value::Null) }
 pub fn matches_path(_: &Path, _: &Path, _: &str) -> Result<bool> { Ok(false) }

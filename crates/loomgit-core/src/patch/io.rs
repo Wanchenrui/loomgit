@@ -58,7 +58,7 @@ fn blob(repo: &gix::Repository, id: gix::ObjectId, mode: EntryKind) -> Result<En
     })
 }
 
-pub(super) fn index(repo: &gix::Repository, name: &str) -> Result<Entry> {
+pub(crate) fn index(repo: &gix::Repository, name: &str) -> Result<Entry> {
     let index = repo.index_or_empty().map_err(|e| e.to_string())?;
     match index.entry_by_path_and_stage(name.as_bytes().as_bstr(), Stage::Unconflicted) {
         Some(entry) => {
@@ -72,7 +72,7 @@ pub(super) fn index(repo: &gix::Repository, name: &str) -> Result<Entry> {
     }
 }
 
-pub(super) fn head(repo: &gix::Repository, name: &str) -> Result<Entry> {
+pub(crate) fn head(repo: &gix::Repository, name: &str) -> Result<Entry> {
     let tree = repo
         .head_tree_id_or_empty()
         .map_err(|e| e.to_string())?
@@ -82,7 +82,7 @@ pub(super) fn head(repo: &gix::Repository, name: &str) -> Result<Entry> {
     tree_entry(repo, &tree, name)
 }
 
-pub(super) fn tree_entry(
+pub(crate) fn tree_entry(
     repo: &gix::Repository,
     tree: &gix::Tree<'_>,
     name: &str,

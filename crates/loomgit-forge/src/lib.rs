@@ -1,9 +1,11 @@
 mod credentials;
+mod endpoint;
 mod github;
 mod gitlab;
 mod local;
 mod transport;
 
+pub use endpoint::PluginEndpoint;
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -94,6 +96,7 @@ fn list(v: &Value) -> impl Iterator<Item = &Value> {
 
 struct Client<'a> {
     cwd: &'a Path,
+    max_pages: u64,
     remote: String,
     host: String,
     project: String,
@@ -152,6 +155,7 @@ impl<'a> Client<'a> {
         };
         Ok(Self {
             cwd,
+            max_pages: p["maxPages"].as_u64().unwrap_or(1).clamp(1, 10),
             remote: remote.into(),
             host,
             project,
@@ -183,7 +187,7 @@ impl<'a> Client<'a> {
     fn pages(&self, path: &str, key: Option<&str>) -> Result<Vec<Value>> {
         let separator = if path.contains('?') { '&' } else { '?' };
         let mut all = Vec::new();
-        for page in 1..=1000 {
+        for page in 1..=self.max_pages {
             let value = self.get(&format!("{path}{separator}per_page=100&page={page}"))?;
             let items = key
                 .map_or(&value, |k| &value[k])
@@ -194,7 +198,7 @@ impl<'a> Client<'a> {
                 return Ok(all);
             }
         }
-        Err("Forge pagination limit reached".into())
+        Ok(all)
     }
     fn maybe(&self, path: &str) -> Result<Value> {
         let r = self.raw(&format!("{}{path}", self.repo_api), "GET", None)?;
@@ -237,9 +241,9 @@ impl<'a> Client<'a> {
     }
     fn list_requests(&self, p: &Value) -> Result<Value> {
         let mut url = if self.gh() {
-            "/pulls?per_page=100"
+            "/pulls"
         } else {
-            "/merge_requests?scope=all&per_page=100"
+            "/merge_requests?scope=all"
         }
         .to_owned();
         let default = if self.gh() { "open" } else { "opened" };
@@ -248,7 +252,8 @@ impl<'a> Client<'a> {
             Some(s) => s,
         };
         if !(state == "all" && !self.gh()) {
-            url += &format!("&state={}", encode(state));
+            let separator = if self.gh() { '?' } else { '&' };
+            url += &format!("{separator}state={}", encode(state));
         }
         if let Some(h) = p["head"].as_str() {
             let owner = self.project.split('/').next().unwrap_or("");
@@ -259,9 +264,10 @@ impl<'a> Client<'a> {
             };
         }
         let page = p["page"].as_u64().unwrap_or(1).max(1);
-        let rows = self.get(&format!("{url}&page={page}"))?;
+        let per_page = p["perPage"].as_u64().unwrap_or(100).clamp(1, 100);
+        let rows = self.get(&format!("{url}&per_page={per_page}&page={page}"))?;
         Ok(
-            json!({"requests":list(&rows).map(|v|self.summary(v)).collect::<Vec<_>>(),"page":page,"hasMore":list(&rows).count()==100}),
+            json!({"requests":list(&rows).map(|v|self.summary(v)).collect::<Vec<_>>(),"page":page,"perPage":per_page,"hasMore":list(&rows).count() as u64 >= per_page}),
         )
     }
     fn create(&self, p: &Value) -> Result<Value> {

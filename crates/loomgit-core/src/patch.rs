@@ -1,5 +1,5 @@
 mod bytes;
-mod io;
+pub(crate) mod io;
 use crate::repository::{require_checkout, selected, Repository, Result};
 pub(crate) use bytes::{oid as raw_oid, raw_gitdir};
 pub(crate) use io::{work_path, working, Entry, Format};

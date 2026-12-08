@@ -2,7 +2,7 @@ name: LoomGit regression
 on:
   pull_request:
   push:
-    branches: [main, release/m2, release/m3]
+    branches: [main, release/m2, release/m3, wxc/m5-v0.9.0]
   workflow_dispatch:
     inputs:
       linux_package_only:

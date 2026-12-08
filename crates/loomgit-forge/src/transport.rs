@@ -244,6 +244,36 @@ pub(crate) fn request(
     {
         return Err("Invalid HTTPS request".into());
     }
+    send(cwd, tls, url, method, body, token)
+}
+
+pub(super) fn post_local(cwd: &Path, port: u16, path: &str, body: &Value) -> Result<Response> {
+    same_origin_path(path)?;
+    let local = Tls {
+        ca: None,
+        insecure: false,
+        proxy: Some(String::new()),
+        bundle: None,
+        trust: String::new(),
+    };
+    send(
+        cwd,
+        &local,
+        &format!("http://127.0.0.1:{port}{path}"),
+        "POST",
+        Some(body),
+        "",
+    )
+}
+
+fn send(
+    cwd: &Path,
+    tls: &Tls,
+    url: &str,
+    method: &str,
+    body: Option<&Value>,
+    token: &str,
+) -> Result<Response> {
     let mut config = String::new();
     option(&mut config, "url", url)?;
     option(&mut config, "request", method)?;
@@ -296,7 +326,11 @@ pub(crate) fn request(
             "--show-error",
             "--globoff",
             "--proto",
-            "=https",
+            if url.starts_with("https://") {
+                "=https"
+            } else {
+                "=http"
+            },
             "--connect-timeout",
             "10",
             "--max-time",

@@ -33,6 +33,10 @@ fn valid_target(s: &str) -> bool {
 }
 
 pub fn validate_plan(steps: &Value) -> Result<&[Value], String> {
+    validate(steps, false)
+}
+
+pub(crate) fn validate(steps: &Value, strict: bool) -> Result<&[Value], String> {
     let steps = steps
         .as_array()
         .filter(|s| (1..=12).contains(&s.len()))
@@ -61,6 +65,16 @@ pub fn validate_plan(steps: &Value) -> Result<&[Value], String> {
             "recovery" => &["branch", "target"],
             _ => return Err(format!("第 {} 步使用了未知操作。", i + 1)),
         };
+        if strict
+            && (step.as_object().is_none_or(|s| {
+                s.keys()
+                    .any(|k| !matches!(k.as_str(), "operation" | "params"))
+            }) || params
+                .as_object()
+                .is_none_or(|p| p.keys().any(|k| !fields.contains(&k.as_str()))))
+        {
+            return Err(format!("第 {} 步含未授权字段。", i + 1));
+        }
         for &name in fields {
             let v = params.get(name);
             let s = field(params, name);

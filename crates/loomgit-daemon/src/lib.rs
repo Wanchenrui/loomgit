@@ -34,6 +34,23 @@ const METHODS: &[&str] = &[
     "auth.reply",
     "repository.snapshot",
     "repository.diff",
+    "repository.blame",
+    "repository.codeLens",
+    "repository.file",
+    "oplog.list",
+    "oplog.file",
+    "oplog.undo",
+    "recipe.list",
+    "recipe.preview",
+    "shuttle.exportPatch",
+    "shuttle.applyPatchSeries",
+    "shuttle.exportBundle",
+    "shuttle.inspectBundle",
+    "shuttle.importBundle",
+    "plugin.install",
+    "plugin.uninstall",
+    "plugin.configureEndpoint",
+    "plugin.assist",
     "plugin.list",
     "plugin.toggle",
     "plugin.inspectDiff",
@@ -129,6 +146,12 @@ pub fn mutates(frame: &Value) -> bool {
                 "repository.clone"
                     | "repository.changeIndex"
                     | "repository.applyPatch"
+                    | "oplog.undo"
+                    | "shuttle.applyPatchSeries"
+                    | "shuttle.importBundle"
+                    | "plugin.install"
+                    | "plugin.uninstall"
+                    | "plugin.configureEndpoint"
                     | "plugin.toggle"
                     | "forge.authSave"
                     | "forge.authPoll"
@@ -261,17 +284,19 @@ impl Service {
 
     pub fn dispatch(&self, frame: &Value) -> Option<Value> {
         respond(frame, &|method, params| {
-            // Finish in-flight reads before evicting a worktree. Opens cannot
-            // recreate its watcher until Git has finished removing it.
-            if matches!(method, "worktree.remove" | "worktree.prune") {
-                let _exclusive = self.worktree_lifecycle.write().unwrap();
-                self.call(method, params)
-            } else if method == "auth.reply" {
-                self.call(method, params)
-            } else {
-                let _shared = self.worktree_lifecycle.read().unwrap();
-                self.call(method, params)
-            }
+            loomgit_core::with_operation(method, params, || {
+                // Finish in-flight reads before evicting a worktree. Opens cannot
+                // recreate its watcher until Git has finished removing it.
+                if matches!(method, "worktree.remove" | "worktree.prune") {
+                    let _exclusive = self.worktree_lifecycle.write().unwrap();
+                    self.call(method, params)
+                } else if method == "auth.reply" {
+                    self.call(method, params)
+                } else {
+                    let _shared = self.worktree_lifecycle.read().unwrap();
+                    self.call(method, params)
+                }
+            })
         })
     }
 
@@ -345,6 +370,18 @@ impl Service {
         };
         let result = match method {
             "repository.snapshot" => repo.snapshot(),
+            "repository.blame" => repo.blame(params),
+            "repository.codeLens" => repo.code_lens(params),
+            "repository.file" => repo.revision_file(params),
+            "oplog.list" | "oplog.file" | "oplog.undo" => repo.oplog(method, params),
+            "recipe.list" | "recipe.preview" => repo.recipe(method, params),
+            method if method.starts_with("shuttle.") => repo.shuttle(method, params),
+            "plugin.install"
+            | "plugin.uninstall"
+            | "plugin.configureEndpoint"
+            | "plugin.assist" => {
+                loomgit_plugin_host::assistant(&recent::directory()?, &repo, method, params)
+            }
             "repository.diff" => {
                 let request = field("request")?;
                 let mut diff = repo.inspect_diff(request)?;

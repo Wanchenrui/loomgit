@@ -123,7 +123,7 @@ impl Repository {
             thread::sleep(interval);
             interval = (interval * 2).min(Duration::from_millis(250));
         }
-        action()
+        self.record_operation(action)
     }
 
     pub fn git(&self, args: &[&str]) -> Result<String> {

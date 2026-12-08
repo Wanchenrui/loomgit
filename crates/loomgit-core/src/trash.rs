@@ -68,7 +68,7 @@ impl Repository {
         Ok(())
     }
 
-    fn trash_entries(&self) -> Result<Vec<(Value, gix::ObjectId)>> {
+    pub(crate) fn trash_entries(&self) -> Result<Vec<(Value, gix::ObjectId)>> {
         let refs = self.git(&["for-each-ref", "--format=%(refname) %(objectname)", PREFIX])?;
         let native = self.native(false)?;
         let now = chrono::Utc::now().timestamp();

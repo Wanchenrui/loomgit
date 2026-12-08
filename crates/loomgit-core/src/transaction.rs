@@ -135,6 +135,21 @@ fn prepare(
     Ok(commands(step, &ctx))
 }
 
+pub fn preview_plan(repo: &Repository, steps: &Value) -> R<Value> {
+    let checked = crate::plan::validate(steps, true)?;
+    let state = repo.snapshot()?;
+    if !state["operationInProgress"].is_null() || conflicts(&state) {
+        return Err("请先处理当前操作和冲突。".into());
+    }
+    let mut commands = Vec::new();
+    for step in checked {
+        for args in prepare(repo, step, &state, &state["upstream"])? {
+            commands.push(command_line(&args));
+        }
+    }
+    Ok(json!({"steps": steps, "commands":commands}))
+}
+
 fn execute(
     repo: &Repository,
     title: &str,

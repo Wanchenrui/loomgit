@@ -1,11 +1,13 @@
 [package]
 name = "loomgit-core"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2021"
 
 [dependencies]
+basic-toml = "0.1.10"
+base64 = "0.22"
 loomgit-patch = { path = "../loomgit-patch" }
-gix = { version = "0.85", default-features = false, features = ["parallel", "revision", "blob-diff", "sha1", "sha256"] }
+gix = { version = "0.85", default-features = false, features = ["parallel", "revision", "blob-diff", "blame", "sha1", "sha256"] }
 serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }

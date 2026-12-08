@@ -1,4 +1,6 @@
+mod assistant;
 mod catalog;
+pub use assistant::assistant;
 mod sandbox;
 
 use catalog::{discover, Plugin};

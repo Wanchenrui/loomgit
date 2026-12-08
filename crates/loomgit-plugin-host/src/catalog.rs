@@ -1,5 +1,7 @@
+mod install;
 use crate::{Result, Sandbox};
 use fs2::FileExt;
+pub(super) use install::{install, uninstall};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -64,6 +66,8 @@ pub(crate) struct Plugin {
 struct Preference {
     enabled: Option<bool>,
     trust: Option<String>,
+    #[serde(default)]
+    installed: bool,
 }
 type Settings = BTreeMap<String, Preference>;
 
@@ -147,8 +151,13 @@ impl Plugin {
                 .map_err(String::clone)?
                 .invoke(export, input, 100_000_000)
         } else {
+            let fuel = if export == "assist" && self.permitted("ai.assistant") {
+                20_000_000
+            } else {
+                24_000
+            };
             Sandbox::compile(self.wasm.as_deref().ok_or("未声明 wasm 模块")?)?
-                .invoke(export, input, 24_000)
+                .invoke(export, input, fuel)
         }
     }
 }
@@ -180,7 +189,7 @@ fn make_plugin(
     if manifest.capabilities.iter().any(|c| {
         !matches!(
             c.as_str(),
-            "diff.structured" | "recipe.provider" | "forge.provider"
+            "diff.structured" | "recipe.provider" | "forge.provider" | "ai.assistant"
         )
     }) {
         return Err("插件声明了未知能力。".into());
@@ -194,7 +203,8 @@ fn make_plugin(
         Source::Global => format!("global/{}", manifest.id),
         Source::Repository => format!("repo/{}/{}", dir.display(), manifest.id),
     };
-    let digest = if source == Source::Repository && wasm.is_some() {
+    let assistant = manifest.capabilities.iter().any(|v| v == "ai.assistant");
+    let digest = if (source == Source::Repository || assistant) && wasm.is_some() {
         format!(
             "{}:{}",
             loomgit_patch::sha256(raw),
@@ -205,11 +215,14 @@ fn make_plugin(
     };
     let pref = settings.get(&key);
     let enabled = pref.and_then(|s| s.enabled).unwrap_or(true);
-    let trusted = source != Source::Repository
-        || wasm.is_none()
-        || pref
-            .and_then(|s| s.trust.as_ref())
-            .is_some_and(|hash| hash == &digest);
+    let authorized = pref
+        .and_then(|s| s.trust.as_ref())
+        .is_some_and(|hash| hash == &digest);
+    let trusted = if assistant {
+        source == Source::Global && authorized && pref.is_some_and(|s| s.installed)
+    } else {
+        source != Source::Repository || wasm.is_none() || authorized
+    };
     Ok(Plugin {
         manifest,
         source,
@@ -303,13 +316,7 @@ pub fn list(state: &Path, repo: &Path) -> Result<Value> {
     ))
 }
 
-pub fn toggle(
-    state: &Path,
-    repo: &Path,
-    id: &str,
-    enabled: Option<bool>,
-    trusted: Option<bool>,
-) -> Result<Value> {
+pub(super) fn lock(state: &Path) -> Result<File> {
     fs::create_dir_all(state).map_err(|e| e.to_string())?;
     let lock = OpenOptions::new()
         .create(true)
@@ -319,6 +326,27 @@ pub fn toggle(
         .open(state.join("plugins.lock"))
         .map_err(|e| e.to_string())?;
     FileExt::lock_exclusive(&lock).map_err(|e| e.to_string())?;
+    Ok(lock)
+}
+
+fn save(state: &Path, settings: &Settings) -> Result<()> {
+    let mut file = tempfile::NamedTempFile::new_in(state).map_err(|e| e.to_string())?;
+    let bytes = serde_json::to_vec(&settings).map_err(|e| e.to_string())?;
+    file.write_all(&bytes).map_err(|e| e.to_string())?;
+    file.flush().map_err(|e| e.to_string())?;
+    file.persist(state.join("plugins.json"))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn toggle(
+    state: &Path,
+    repo: &Path,
+    id: &str,
+    enabled: Option<bool>,
+    trusted: Option<bool>,
+) -> Result<Value> {
+    let _lock = lock(state)?;
     let plugin = discover(state, repo)?
         .into_iter()
         .find(|p| p.manifest.id == id)
@@ -334,11 +362,6 @@ pub fn toggle(
         }
         pref.trust = value.then_some(plugin.digest);
     }
-    let mut file = tempfile::NamedTempFile::new_in(state).map_err(|e| e.to_string())?;
-    let bytes = serde_json::to_vec(&settings).map_err(|e| e.to_string())?;
-    file.write_all(&bytes).map_err(|e| e.to_string())?;
-    file.flush().map_err(|e| e.to_string())?;
-    file.persist(state.join("plugins.json"))
-        .map_err(|e| e.to_string())?;
+    save(state, &settings)?;
     list(state, repo)
 }
