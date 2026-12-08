@@ -47,7 +47,7 @@ export function PlanDrawer({repo, client, draft, mode, busy, baskets, progress, 
   const commands = steps.map((s) => {
     const remote = String(s.params?.remote || (upstream?.remote !== '.' && upstream?.remote) || repo.defaultRemote || '')
     const tracked = upstream?.remote === remote ? upstream : undefined
-    if (s.operation === 'push' || s.operation === 'merge') {
+    if (s.operation === 'push') {
       const branch = s.operation === 'push' && tracked ? tracked.ref.replace(/^refs\/heads\//, '') : currentBranch
       const url = repo.remotes.find(item => item.name === remote)?.url || ''
       if (/^(https?:\/\/|ssh:\/\/|(?:[^@/\\]+@)?[\w.-]+:(?![\\/]))/i.test(url)) targets.set(remote + ':' + branch, {remote, branch})

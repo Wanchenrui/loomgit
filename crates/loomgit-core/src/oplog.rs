@@ -134,6 +134,8 @@ struct Image {
     files: Map,
     state: Map,
     staged: Map,
+    #[serde(default)]
+    linked: BTreeMap<String, Value>,
 }
 impl Image {
     fn capture(repo: &Repository) -> Result<Self> {
@@ -232,11 +234,13 @@ impl Image {
             files,
             state,
             staged,
+            linked: linked(repo, &native)?,
         })
     }
 
     fn equivalent(&self, other: &Self) -> bool {
-        self.staged == other.staged
+        self.linked == other.linked
+            && self.staged == other.staged
             && self.files == other.files
             && self.refs == other.refs
             && changed(&self.state, &other.state)
@@ -371,6 +375,9 @@ impl Image {
                 file,
                 self.state.get(key).map(|s| blob(&native, s)).transpose()?,
             ));
+        }
+        if self.linked != current.linked {
+            reconcile_links(repo, &self.linked, &current.linked)?;
         }
         for (name, from, to) in edits {
             crate::trash::replace(
@@ -626,7 +633,81 @@ impl Image {
         let mut stable = self.state.clone();
         stable.remove("index");
         Ok(loomgit_patch::sha256(
-            &serde_json::to_vec(&(&self.refs, &self.files, stable, &self.staged)).map_err(error)?,
+            &serde_json::to_vec(&(&self.refs, &self.files, stable, &self.staged, &self.linked))
+                .map_err(error)?,
         ))
     }
+}
+
+// Only Git-owned linked worktrees participate. A checkout outside the project
+// must still be clean, including ignored build output, before undo can remove it.
+fn linked(repo: &Repository, native: &gix::Repository) -> Result<BTreeMap<String, Value>> {
+    let mut linked = BTreeMap::new();
+    if !repo.common_dir.join("worktrees").is_dir() {
+        return Ok(linked);
+    }
+    let trees = repo.worktrees(native)?;
+    for tree in trees.as_array().into_iter().flatten().skip(1) {
+        let path = text(tree, "path")?;
+        if tree["prunable"] == true || dunce::canonicalize(path).ok().as_ref() == Some(&repo.cwd) {
+            continue;
+        }
+        linked.insert(path.to_owned(), tree.clone());
+    }
+    Ok(linked)
+}
+
+fn reconcile_links(
+    repo: &Repository,
+    target: &BTreeMap<String, Value>,
+    current: &BTreeMap<String, Value>,
+) -> Result<()> {
+    for (path, tree) in current {
+        if !target.contains_key(path) {
+            let worktree = repo.linked_worktree(path)?;
+            let child = Repository::open(&worktree)?;
+            if child.cwd != worktree
+                || child.git_dir == repo.common_dir
+                || tree["locked"] == true
+                || !child
+                    .git(&["status", "--porcelain", "--ignored", "-z"])?
+                    .is_empty()
+            {
+                return Err("分身目录包含未保存的文件或受锁定保护，已停止撤销。".into());
+            }
+        }
+    }
+    for (path, tree) in target {
+        if let Some(previous) = current.get(path) {
+            if previous["locked"] != tree["locked"] {
+                let action = if tree["locked"] == true {
+                    "lock"
+                } else {
+                    "unlock"
+                };
+                repo.git(&["worktree", action, "--", path])?;
+            }
+        } else {
+            if Path::new(path).try_exists().map_err(error)? {
+                return Err("原分身路径已被占用。".into());
+            }
+            let branch = tree["branch"].as_str().unwrap_or_default();
+            let head = text(tree, "head")?;
+            if branch.is_empty() {
+                repo.git(&["worktree", "add", "--detach", "--", path, head])?;
+            } else {
+                if repo.commit_id(&format!("refs/heads/{branch}"))? != head {
+                    return Err("分身分支已变化。".into());
+                }
+                repo.git(&["worktree", "add", "--", path, branch])?;
+            }
+            if tree["locked"] == true {
+                repo.git(&["worktree", "lock", "--", path])?;
+            }
+        }
+    }
+    for path in current.keys().filter(|p| !target.contains_key(*p)) {
+        repo.git(&["worktree", "remove", "--", path])?;
+    }
+    Ok(())
 }

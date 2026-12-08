@@ -56,14 +56,14 @@ impl Repository {
                 if !state["operationInProgress"].is_null() || crate::recovery::dirty(&state) {
                     return Err("请先完成当前操作并清理工作树。".into());
                 }
-                let mut args = vec!["am", "--3way", "--"];
+                let mut args = vec!["am", "--3way", "--keep-cr", "--"];
                 args.extend(files.iter().map(String::as_str));
                 let (code, output) = self.git_status(&args)?;
                 let state = self.state()?;
                 if code != 0 && state["operationInProgress"] != "am" {
                     return Err(output);
                 }
-                Ok(json!({"conflict":code!=0,"state":state}))
+                Ok(json!({"conflict":code!=0,"state":state,"output":output}))
             });
         }
         let export = method.starts_with("shuttle.export");

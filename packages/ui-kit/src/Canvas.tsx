@@ -1,4 +1,4 @@
-import { useState as useEditorState } from 'react'
+import { useState } from 'react'
 import { FileDiff, GitBranch, GitCommitHorizontal, History, Layers2 } from 'lucide-react'
 import { canRestore, recoveryLabel, type Row } from './items'
 import { DiffPane } from './DiffPane'
@@ -65,8 +65,8 @@ export function Canvas({repo, location, row, section, client, busy, write, baske
 }
 
 function EditorActions({client, repo, path, revision}: {client: WorkbenchClient; repo: Snapshot; path: string; revision: string}) {
-  const [error, setError] = useEditorState('')
-  const [line, setLine] = useEditorState(1)
+  const [error, setError] = useState('')
+  const [line, setLine] = useState(1)
   async function open(method: string) {
     setError('')
     try { await client.request(method, {repoPath: repo.path, path, line, column: 1, revision}) }

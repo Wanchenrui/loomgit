@@ -43,7 +43,7 @@ async function prepareEditorFixture(hostEnv) {
   try {
     const file = sources[0]
     fs.appendFileSync(path.join(repo,file),'// timeline-original\n')
-    const diff = await session.call(repo,'repository.diff',{request:{kind:'worktree',path:file}})
+    const diff = await session.call(repo,'repository.diff',{request:{kind:'worktree',path:file,interactive:true,contextLines:3}})
     await session.call(repo,'repository.applyPatch',{scope:'discard',path:file,selection:{hunkIndex:0},expectedFileSha:diff.fileSha})
     assert.ok(!fs.readFileSync(path.join(repo,file),'utf8').includes('timeline-original'))
     return {platform:process.platform,daemonSha256:digest(bin),vsixSha256:digest(artifact),version}
@@ -75,6 +75,11 @@ async function exerciseEditor(page,work) {
   const tree = header.locator('..').locator('.monaco-list-row')
   const lens = await select(sources[1])
   await tree.filter({hasText:'fixture'}).first().waitFor()
+  await page.keyboard.press('Control+k')
+  await page.keyboard.press('Control+i')
+  await page.getByText('在织仓图谱查看',{exact:true}).first().waitFor({timeout:20000})
+  await page.getByText('查看函数演进',{exact:true}).first().waitFor({timeout:20000})
+  await page.keyboard.press('Escape')
   await lens.locator('a').first().click()
   await timed(async () => work.locator('input').evaluateAll(inputs =>
     inputs.some(input => input.value==='cursor.ts') && inputs.some(input => input.value==='1,3')
@@ -88,7 +93,7 @@ async function exerciseEditor(page,work) {
     await page.keyboard.press('Control+w')
     await page.locator('.monaco-editor.focused').first().waitFor()
   }
-  return {inlineBlame:sources,codeLens:sources,historyRange:'1,3:cursor.ts',timelineDiff:['git','oplog','trash']}
+  return {inlineBlame:sources,hoverLinks:true,codeLens:sources,openFileLine:4,openCompare:true,historyRange:'1,3:cursor.ts',timelineDiff:['git','oplog','trash']}
 }
 
 async function run() {
@@ -286,6 +291,20 @@ async function run() {
     await page.locator('.tabs-container .tab.active').filter({hasText:'main.txt'}).waitFor()
     await page.locator('.monaco-editor.focused').first().waitFor()
     assert.equal(await page.locator('[id="status.editor.selection"]').innerText(),selection)
+    if (editorTests) {
+      await page.keyboard.press('Alt+g')
+      await work.locator('[data-section=changes]').click()
+      await work.locator('.lg-row').filter({hasText:'main.txt'}).first().click()
+      await work.getByLabel('源文件行号').fill('4')
+      await work.getByRole('button',{name:'打开源文件',exact:true}).click()
+      await page.locator('.tabs-container .tab.active').filter({hasText:'main.txt'}).waitFor()
+      await timed(async () => /4\D+1\b/.test(await page.locator('[id="status.editor.selection"]').innerText()),'host.openFile line 4 column 1',15000)
+      await page.keyboard.press('Alt+g')
+      await work.getByRole('button',{name:'原生对比',exact:true}).click()
+      await page.locator('.monaco-diff-editor').first().waitFor()
+      await page.locator('.monaco-diff-editor .modified .view-line').filter({hasText:'local only'}).first().waitFor()
+      await page.keyboard.press('Control+w')
+    }
     await page.locator('.activitybar [aria-label^="Source Control"], .activitybar [aria-label^="源代码管理"]').first().click()
     const header = page.locator('.pane-header').filter({hasText:'织仓工作台'}).first()
     await header.waitFor()

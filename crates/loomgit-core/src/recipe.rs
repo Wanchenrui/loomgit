@@ -39,7 +39,10 @@ impl Repository {
             let selected = method == "recipe.preview" && recipe.id == text(p, "id")?;
             let mut names = BTreeSet::new();
             for step in recipe.steps.as_array_mut().ok_or("缺少配方步骤。")? {
-                if step.get("params").is_none() && step.is_object() {
+                if !step.is_object() {
+                    return Err("配方步骤需要操作和参数。".into());
+                }
+                if step.get("params").is_none() {
                     step["params"] = json!({});
                 }
                 for value in step["params"]

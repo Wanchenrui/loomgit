@@ -1,4 +1,4 @@
-"""Feed pinned registry translation units from Cargo archives to the musl cross compiler."""
+"""Compile pinned Cargo sources from verified archives with musl Clang or Windows GCC."""
 import hashlib
 import os
 from pathlib import Path, PurePosixPath
@@ -45,11 +45,15 @@ def source_bytes(path, registry, stdin=None):
 
 def main(args):
     registry = (Path(os.environ["CARGO_HOME"]) / "registry" / "src").resolve()
-    compiler = [os.environ["LOOMGIT_MUSL_CLANG"], "--no-default-config", "--target=x86_64-unknown-linux-musl"]
-    compiler.extend(["-nostdlibinc", "-D_DEFAULT_SOURCE=1"])
-    include = Path(os.environ["LOOMGIT_MUSL_HEADERS"])
-    for directory in ("x86_64-linux-musl", "generic-musl", "x86-linux-any", "any-linux-any"):
-        compiler.extend(["-isystem", str(include / directory)])
+    if args[:1] == ["--windows"]:
+        args = args[1:]
+        compiler = ["gcc"]
+    else:
+        compiler = [os.environ["LOOMGIT_MUSL_CLANG"], "--no-default-config", "--target=x86_64-unknown-linux-musl"]
+        compiler.extend(["-nostdlibinc", "-D_DEFAULT_SOURCE=1"])
+        include = Path(os.environ["LOOMGIT_MUSL_HEADERS"])
+        for directory in ("x86_64-linux-musl", "generic-musl", "x86-linux-any", "any-linux-any"):
+            compiler.extend(["-isystem", str(include / directory)])
 
     # Compact grammars arrive on stdin. cc-rs also builds the original public parser and scanners.
     input_bytes = None
