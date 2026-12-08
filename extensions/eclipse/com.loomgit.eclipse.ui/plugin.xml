@@ -1,8 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?eclipse version="3.4"?>
 <plugin>
-  <extension point="org.eclipse.ui.commands"><command id="com.loomgit.eclipse.open" name="Open LoomGit Workbench"/></extension>
-  <extension point="org.eclipse.ui.handlers"><handler commandId="com.loomgit.eclipse.open" class="com.loomgit.eclipse.ui.OpenHandler"/></extension>
+  <extension point="org.eclipse.ui.commands">
+    <command id="com.loomgit.eclipse.open" name="Open LoomGit Workbench"/>
+    <command id="com.loomgit.eclipse.history" name="LoomGit: 查看当前行归属与函数演进"/>
+    <command id="com.loomgit.eclipse.compare" name="LoomGit: 对比 HEAD、索引和工作区"/>
+    <command id="com.loomgit.eclipse.compareIndex" name="LoomGit: 对比索引和工作区"/>
+  </extension>
+  <extension point="org.eclipse.ui.handlers">
+    <handler commandId="com.loomgit.eclipse.open" class="com.loomgit.eclipse.ui.OpenHandler"/>
+    <handler commandId="com.loomgit.eclipse.history" class="com.loomgit.eclipse.ui.EditorHandler"/>
+    <handler commandId="com.loomgit.eclipse.compare" class="com.loomgit.eclipse.ui.EditorHandler"/>
+    <handler commandId="com.loomgit.eclipse.compareIndex" class="com.loomgit.eclipse.ui.EditorHandler"/>
+  </extension>
+  <extension point="org.eclipse.ui.menus">
+    <menuContribution locationURI="popup:org.eclipse.ui.popup.any?after=additions">
+      <menu id="com.loomgit.eclipse.editor" label="LoomGit">
+        <visibleWhen checkEnabled="false">
+          <or>
+            <with variable="activePart"><instanceof value="org.eclipse.ui.texteditor.ITextEditor"/></with>
+            <with variable="selection"><iterate ifEmpty="false"><adapt type="org.eclipse.core.resources.IFile"/></iterate></with>
+          </or>
+        </visibleWhen>
+        <command commandId="com.loomgit.eclipse.history" label="查看当前行归属与函数演进"/>
+        <command commandId="com.loomgit.eclipse.compare" label="对比 HEAD、索引和工作区"/>
+        <command commandId="com.loomgit.eclipse.compareIndex" label="对比索引和工作区"/>
+      </menu>
+    </menuContribution>
+  </extension>
   <extension point="org.eclipse.ui.bindings"><key commandId="com.loomgit.eclipse.open" contextId="org.eclipse.ui.contexts.window"
       schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" sequence="ALT+G"/></extension>
   <extension point="org.eclipse.ui.views">

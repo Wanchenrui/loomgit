@@ -1,6 +1,6 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
-  <parent><groupId>com.loomgit.eclipse</groupId><artifactId>loomgit-eclipse</artifactId><version>0.8.0</version></parent>
+  <parent><groupId>com.loomgit.eclipse</groupId><artifactId>loomgit-eclipse</artifactId><version>0.9.0</version></parent>
   <artifactId>com.loomgit.eclipse.feature</artifactId>
   <packaging>eclipse-feature</packaging>
 </project>

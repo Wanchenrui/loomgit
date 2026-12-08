@@ -66,3 +66,31 @@ jobs:
           path: vscode-result-*.json
           if-no-files-found: warn
           retention-days: 7
+      - name: Verify keyboard undo against the shipped webview and daemon
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'm5-verify'
+          python -m zipfile -e $env:VSIX $root
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:LOOMGIT_M5_WEB = Join-Path $root 'extension/web'
+          if ($IsWindows) {
+            $env:LOOMGIT_DAEMON = Join-Path $root 'extension/bin/win32-x64/loomgit-daemon.exe'
+            $env:LOOMGIT_BROWSER = "${env:ProgramFiles(x86)}/Microsoft/Edge/Application/msedge.exe"
+          } else {
+            $env:LOOMGIT_DAEMON = Join-Path $root 'extension/bin/linux-x64/loomgit-daemon'
+            chmod +x $env:LOOMGIT_DAEMON
+            $env:LOOMGIT_BROWSER = (Get-Command google-chrome).Source
+          }
+          $env:LOOMGIT_M5_REPORT = Join-Path $PWD 'keyboard-${{ matrix.host }}.json'
+          node --test --test-name-pattern="GBK single" tests/m5.test.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/plugin-ai-m5.py --daemon $env:LOOMGIT_DAEMON --plugin qa/loomgit-plugin-ai-0.9.0.zip --output ai-${{ matrix.host }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m5-acceptance-${{ matrix.host }}
+          path: |
+            keyboard-*.json
+            ai-*.json
+          if-no-files-found: warn
+          retention-days: 7

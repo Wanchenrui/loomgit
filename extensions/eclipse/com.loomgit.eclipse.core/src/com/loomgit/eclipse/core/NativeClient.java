@@ -17,6 +17,11 @@ import javax.crypto.spec.*;
 import com.google.gson.*;
 
 public final class NativeClient implements AutoCloseable, WebSocket.Listener {
+    private final ExecutorService sender = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "LoomGit RPC sender");
+        thread.setDaemon(true);
+        return thread;
+    });
     private final SecureRandom random = new SecureRandom();
     private final AtomicLong sequence = new AtomicLong();
     private final ConcurrentMap<Long, CompletableFuture<JsonElement>> pending = new ConcurrentHashMap<>();
@@ -43,11 +48,20 @@ public final class NativeClient implements AutoCloseable, WebSocket.Listener {
             process.connected();
         } catch (Exception e) { process.close(); throw e; }
     }
-    public synchronized CompletableFuture<JsonElement> call(String method, JsonObject params) {
+    public CompletableFuture<JsonElement> call(String method, JsonObject params) {
         long id = sequence.incrementAndGet();
         CompletableFuture<JsonElement> result = new CompletableFuture<>();
         pending.put(id, result);
         result.orTimeout(60, TimeUnit.SECONDS).whenComplete((v, e) -> pending.remove(id));
+        try {
+            sender.execute(() -> send(id, method, params, result));
+        } catch (RejectedExecutionException closed) {
+            result.completeExceptionally(closed);
+        }
+        return result;
+    }
+    private void send(long id, String method, JsonObject params, CompletableFuture<JsonElement> result) {
+        if (result.isDone()) return;
         JsonObject frame = new JsonObject();
         frame.addProperty("jsonrpc", "2.0");
         frame.addProperty("id", id);
@@ -61,7 +75,6 @@ public final class NativeClient implements AutoCloseable, WebSocket.Listener {
             byte[] data = cipher.doFinal(frame.toString().getBytes(StandardCharsets.UTF_8));
             socket.sendBinary(ByteBuffer.allocate(12 + data.length).put(iv).put(data).flip(), true).join();
         } catch (Exception e) { result.completeExceptionally(e); }
-        return result;
     }
     @Override public void onOpen(WebSocket ws) { ws.request(1); }
     @Override public CompletionStage<?> onBinary(WebSocket ws, ByteBuffer bytes, boolean last) {
@@ -95,5 +108,5 @@ public final class NativeClient implements AutoCloseable, WebSocket.Listener {
         onError(ws, new IOException("LoomGit disconnected (" + status + ")"));
         return null;
     }
-    @Override public void close() { socket.abort(); process.close(); onError(socket, new IOException("Session closed")); }
+    @Override public void close() { sender.shutdownNow(); socket.abort(); process.close(); onError(socket, new IOException("Session closed")); }
 }

@@ -28,6 +28,7 @@ public final class ProjectSessions implements IStartup {
     };
     @Override public void earlyStartup() {
         ResourcesPlugin.getWorkspace().addResourceChangeListener(changes, IResourceChangeEvent.POST_CHANGE);
+        EditorBlame.start();
         discover();
     }
     private static void discover() {
@@ -61,6 +62,18 @@ public final class ProjectSessions implements IStartup {
                 return true;
             });
         }
+    }
+    static CompletableFuture<NativeClient> client(Path repo) {
+        synchronized (projects) {
+            CompletableFuture<NativeClient> existing = projects.get(repo);
+            if (existing != null) return existing;
+        }
+        discover();
+        synchronized (projects) {
+            CompletableFuture<NativeClient> client = projects.get(repo);
+            if (client != null) return client;
+        }
+        return CompletableFuture.failedFuture(new IOException("Open an Eclipse project in " + repo));
     }
     static JsonObject params(Path repo) {
         JsonObject p = new JsonObject(); p.addProperty("repoPath", repo.toString()); return p;
@@ -96,6 +109,7 @@ public final class ProjectSessions implements IStartup {
         });
     }
     static void stop() {
+        EditorBlame.stop();
         ResourcesPlugin.getWorkspace().removeResourceChangeListener(changes);
         synchronized (projects) {
             stopped = true;

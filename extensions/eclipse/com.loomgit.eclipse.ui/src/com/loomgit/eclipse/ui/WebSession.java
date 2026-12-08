@@ -33,11 +33,12 @@ final class WebSession implements AutoCloseable {
         acceptor.setDaemon(true);
         acceptor.start();
     }
-    String url(Path repo, boolean dark) {
+    String url(Path repo, boolean dark, JsonObject history) {
         JsonObject h = daemon.handshake;
         return origin + "/index.html#port=" + h.get("port").getAsInt() + "&token=" + h.get("token").getAsString()
             + "&key=" + h.get("key").getAsString() + "&repoPath=" + URLEncoder.encode(repo.toString(), StandardCharsets.UTF_8)
-            + "&theme=" + (dark ? "dark" : "light");
+            + "&theme=" + (dark ? "dark" : "light")
+            + (history == null ? "" : "&history=" + URLEncoder.encode(history.toString(), StandardCharsets.UTF_8));
     }
     private void accept() {
         while (!listener.isClosed()) try {

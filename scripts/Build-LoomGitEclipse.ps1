@@ -1,6 +1,7 @@
 param(
     [string]$Daemon,
     [string]$LinuxDaemon,
+    [string]$WebDirectory,
     [string]$Zig = $env:LOOMGIT_ZIG,
     [string]$Clang,
     [string]$MuslHeaders,
@@ -16,11 +17,12 @@ if (!$Daemon) {
     $Daemon = "$env:CARGO_TARGET_DIR\release\loomgit-daemon.exe"
 }
 $version = & $Daemon --version
-if ($LASTEXITCODE -or $version -notmatch '\b0\.8\.0\b') { throw "M4 daemon 0.8.0 required: $version" }
+if ($LASTEXITCODE -or $version -notmatch '\b0\.9\.0\b') { throw "M5 daemon 0.9.0 required: $version" }
 if ((Get-Item -LiteralPath $Daemon).Length -ge 8000000) { throw 'Windows daemon exceeds 8 MB' }
 $eclipse = Join-Path $loomWorkspace 'extensions\eclipse'
 $bin = Join-Path $eclipse 'com.loomgit.eclipse.core\bin'
 $web = Join-Path $eclipse 'com.loomgit.eclipse.ui\web'
+& "$eclipse\Build-Gson.ps1" -BuildRoot $loomBuild
 $win = Join-Path $bin 'win32-x86_64'
 New-Item -Force -ItemType Directory $win,$web | Out-Null
 Copy-Item -LiteralPath $Daemon -Destination (Join-Path $win 'loomgit-daemon.exe') -Force
@@ -95,9 +97,16 @@ New-Item -Force -ItemType Directory $linux | Out-Null
 Copy-Item -LiteralPath $LinuxDaemon -Destination (Join-Path $linux 'loomgit-daemon') -Force
 Push-Location $loomWorkspace
 try {
-    $dist = Join-Path $loomBuild ('eclipse-web-' + [guid]::NewGuid().ToString('N'))
-    & pnpm --filter '@loomgit/host-web' exec vite build --outDir $dist
-    if ($LASTEXITCODE) { throw 'Workbench build failed' }
+    if ($WebDirectory) {
+        $dist = (Resolve-Path -LiteralPath $WebDirectory).Path
+        if (!(Test-Path -LiteralPath "$dist\index.html" -PathType Leaf) -or !(Test-Path -LiteralPath "$dist\assets" -PathType Container)) {
+            throw 'Expected a built @loomgit/host-web directory'
+        }
+    } else {
+        $dist = Join-Path $loomBuild ('eclipse-web-' + [guid]::NewGuid().ToString('N'))
+        & pnpm --filter '@loomgit/host-web' exec vite build --outDir $dist
+        if ($LASTEXITCODE) { throw 'Workbench build failed' }
+    }
     $assets = Join-Path $web 'assets'
     if (Test-Path -LiteralPath $assets) {
         $resolved = (Resolve-Path -LiteralPath $assets).Path
@@ -109,10 +118,10 @@ try {
     Copy-Item -LiteralPath "$dist\assets","$dist\index.html" -Destination $web -Recurse -Force
     & mvn -B -ntp -f "$eclipse\pom.xml" "-Dloomgit.target=$TargetRepository" clean package
     if ($LASTEXITCODE) { throw 'Eclipse Tycho build failed' }
-    $archive = Get-Item "$eclipse\com.loomgit.eclipse.repository\target\com.loomgit.eclipse.repository-0.8.0.zip"
-    $publish = Join-Path $loomWorkspace 'dist\LoomGit-0.8.0-windows-x64'
+    $archive = Get-Item "$eclipse\com.loomgit.eclipse.repository\target\com.loomgit.eclipse.repository-0.9.0.zip"
+    $publish = Join-Path $loomWorkspace 'dist\LoomGit-0.9.0-windows-x64'
     New-Item -Force -ItemType Directory $publish | Out-Null
-    $output = Join-Path $publish 'loomgit-eclipse-p2-0.8.0.zip'
+    $output = Join-Path $publish 'loomgit-eclipse-p2-0.9.0.zip'
     Copy-Item -LiteralPath $archive.FullName -Destination $output -Force
     Get-FileHash -LiteralPath $output
 } finally { Pop-Location }
