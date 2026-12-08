@@ -1,0 +1,60 @@
+{
+  "version": "0.9.0",
+  "web": "extensions/web/release-0.9.0-final",
+  "vsix": {
+    "assets": 18,
+    "sha256": "d904d8a686b2b9c3deb192a0ce6bc7b0ebb0b7cf5ec055e3eadd9aa7bab6ba5e",
+    "matchesAfterGitEolNormalization": true
+  },
+  "hostWeb": [
+    {
+      "rpcPeer": "fixture",
+      "viewport": {
+        "width": 1130,
+        "height": 850
+      },
+      "rawPatch": true,
+      "semanticSwitch": true,
+      "explicitTrust": true,
+      "reviewNavigation": true,
+      "suggestion": true,
+      "pipelineJobs": true,
+      "worktreeCheckout": true,
+      "protectedPlan": true,
+      "ordinaryViewForgeCalls": 0,
+      "pageErrors": []
+    },
+    {
+      "rpcPeer": "fixture",
+      "viewport": {
+        "width": 450,
+        "height": 850
+      },
+      "rawPatch": true,
+      "semanticSwitch": true,
+      "explicitTrust": true,
+      "reviewNavigation": true,
+      "suggestion": true,
+      "pipelineJobs": true,
+      "worktreeCheckout": true,
+      "protectedPlan": true,
+      "ordinaryViewForgeCalls": 0,
+      "pageErrors": []
+    }
+  ],
+  "rebase": {
+    "test": "tests/rebase-web.cjs",
+    "result": "PASS rendered host, drag reorder, reword, squash, --update-refs, four-branch UI rollback",
+    "daemonSha256": "96448bea363e88bac79bb4732c0e02e2125714f9d8932de81ef75cb302584c21"
+  },
+  "merge": {
+    "test": "tests/merge-webview-m3.cjs",
+    "panes": 4,
+    "source": "app.ts",
+    "result": "matched HEAD bytes",
+    "trash": "matched original conflict blob",
+    "sequencer": "continued",
+    "installedSha256": "c070d90c6972d5d7ba102606a7eef81d03b70c3a997b2a3798f89c9d302f767a"
+  },
+  "measuredAt": "2026-12-08T20:21:07.124154+08:00"
+}

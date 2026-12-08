@@ -1,0 +1,62 @@
+{
+  "tip": {
+    "head": "2b7d0c041ca50d63dd266b9096b25b53a1e1b761",
+    "index": "2d95becc3728fd210d4cd83a6a702b9d36b18101af438d6eed969c6ee5d61ec0",
+    "work": "0fa43fba98b07ffea28dbe16e4973c50ba51f8e730fb5a572e533a6f2de0968f",
+    "stash": ""
+  },
+  "restored": [
+    {
+      "expected": {
+        "head": "d1485e2619339a1ebd72864e4874d9295a08d776",
+        "index": "bbbb7a3e56bead843e28e9918d435de7fdefd805e27e61bd0f084de2a83c9e50",
+        "work": "0fa43fba98b07ffea28dbe16e4973c50ba51f8e730fb5a572e533a6f2de0968f",
+        "stash": ""
+      },
+      "actual": {
+        "head": "d1485e2619339a1ebd72864e4874d9295a08d776",
+        "index": "bbbb7a3e56bead843e28e9918d435de7fdefd805e27e61bd0f084de2a83c9e50",
+        "work": "0fa43fba98b07ffea28dbe16e4973c50ba51f8e730fb5a572e533a6f2de0968f",
+        "stash": ""
+      },
+      "milliseconds": 505.16439999999966,
+      "trigger": "z"
+    },
+    {
+      "expected": {
+        "head": "d1485e2619339a1ebd72864e4874d9295a08d776",
+        "index": "bbbb7a3e56bead843e28e9918d435de7fdefd805e27e61bd0f084de2a83c9e50",
+        "work": "0fa43fba98b07ffea28dbe16e4973c50ba51f8e730fb5a572e533a6f2de0968f",
+        "stash": ""
+      },
+      "actual": {
+        "head": "d1485e2619339a1ebd72864e4874d9295a08d776",
+        "index": "bbbb7a3e56bead843e28e9918d435de7fdefd805e27e61bd0f084de2a83c9e50",
+        "work": "0fa43fba98b07ffea28dbe16e4973c50ba51f8e730fb5a572e533a6f2de0968f",
+        "stash": ""
+      },
+      "milliseconds": 396.5517,
+      "trigger": "Control+z"
+    },
+    {
+      "expected": {
+        "head": "d1485e2619339a1ebd72864e4874d9295a08d776",
+        "index": "c6a381f04ba2028083ea6d725a5fbde476378a0f20be5e3b6f55be8738a36888",
+        "work": "0fa43fba98b07ffea28dbe16e4973c50ba51f8e730fb5a572e533a6f2de0968f",
+        "stash": ""
+      },
+      "actual": {
+        "head": "d1485e2619339a1ebd72864e4874d9295a08d776",
+        "index": "c6a381f04ba2028083ea6d725a5fbde476378a0f20be5e3b6f55be8738a36888",
+        "work": "0fa43fba98b07ffea28dbe16e4973c50ba51f8e730fb5a572e533a6f2de0968f",
+        "stash": ""
+      },
+      "milliseconds": 358.2275000000009,
+      "trigger": "z"
+    }
+  ],
+  "bundle": "7cdf70677f5b4dfe554be17063cdf33aafbb95d68c986a8cadb9cce2c33a55fc",
+  "patch": "111a22c6730948ebd16364cc6283d65e14636560ee6cb648db0b274ef9079453",
+  "run": "https://github.com/Wanchenrui/loomgit/actions/runs/48057262153",
+  "vsixSha256": "d904d8a686b2b9c3deb192a0ce6bc7b0ebb0b7cf5ec055e3eadd9aa7bab6ba5e"
+}

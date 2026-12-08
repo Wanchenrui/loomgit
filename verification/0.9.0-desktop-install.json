@@ -1,0 +1,24 @@
+{
+  "version": "0.9.0",
+  "measuredAt": "2026-12-08T20:07:38.286268+08:00",
+  "nsis": {
+    "bytes": 4533748,
+    "sha256": "2457e8cfac23e2d5d04b81c8b40940f432325b3c813d2ef016cf87d4fce25865"
+  },
+  "build": {
+    "bytes": 11308032,
+    "sha256": "d13715510b41118d7dc502c6cc5dfd2fcb97bd5c3f60140b6e5c5bb4ad427c06"
+  },
+  "installed": {
+    "bytes": 11308032,
+    "sha256": "c070d90c6972d5d7ba102606a7eef81d03b70c3a997b2a3798f89c9d302f767a"
+  },
+  "binaryDifferences": [
+    9839533,
+    9839534,
+    9839535
+  ],
+  "registeredVersion": "0.9.0",
+  "priorInstallationPreserved": true,
+  "optionalPluginMarkerFound": false
+}

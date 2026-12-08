@@ -1,0 +1,185 @@
+{
+  "version": "0.9.0",
+  "run": "https://github.com/Wanchenrui/loomgit/actions/runs/48057262153",
+  "visibilityMeasurement": "Elapsed time from immediately before the workbench open action until BrowserWindow.isVisible() using the Electron main process monotonic clock",
+  "jobs": [
+    {
+      "job": 147445883313,
+      "checks": [
+        {
+          "platform": "win32",
+          "daemonSha256": "96448bea363e88bac79bb4732c0e02e2125714f9d8932de81ef75cb302584c21",
+          "vsixSha256": "d904d8a686b2b9c3deb192a0ce6bc7b0ebb0b7cf5ec055e3eadd9aa7bab6ba5e",
+          "version": "0.9.0",
+          "inlineBlame": [
+            "cursor.c",
+            "cursor.ts"
+          ],
+          "hoverLinks": true,
+          "codeLens": [
+            "cursor.c",
+            "cursor.ts"
+          ],
+          "openFileLine": 4,
+          "openCompare": true,
+          "historyRange": "1,3:cursor.ts",
+          "timelineDiff": [
+            "git",
+            "oplog",
+            "trash"
+          ],
+          "mode": "standalone",
+          "installed": true,
+          "scmView": true,
+          "worktreeAddMs": 1450.1010000000006,
+          "openWorktreeVisibleMs": 106.13040000000001,
+          "nativeWindowMs": 208,
+          "electronCreatedMs": 73.70039999999972,
+          "electronShownMs": 106.13040000000001,
+          "openWorktreeMs": 3007,
+          "cachePreserved": true,
+          "removedOnFirstAttempt": true,
+          "bundledPluginEnabled": true,
+          "shortcut": "Alt+G",
+          "handshake": true,
+          "staged": 1,
+          "multilineCommit": true,
+          "externalRefresh": true,
+          "focusRestored": "Ln 2, Col 3",
+          "hostVersion": "1.148.0"
+        },
+        {
+          "platform": "win32",
+          "daemonSha256": "96448bea363e88bac79bb4732c0e02e2125714f9d8932de81ef75cb302584c21",
+          "vsixSha256": "d904d8a686b2b9c3deb192a0ce6bc7b0ebb0b7cf5ec055e3eadd9aa7bab6ba5e",
+          "version": "0.9.0",
+          "inlineBlame": [
+            "cursor.c",
+            "cursor.ts"
+          ],
+          "hoverLinks": true,
+          "codeLens": [
+            "cursor.c",
+            "cursor.ts"
+          ],
+          "openFileLine": 4,
+          "openCompare": true,
+          "historyRange": "1,3:cursor.ts",
+          "timelineDiff": [
+            "git",
+            "oplog",
+            "trash"
+          ],
+          "mode": "builtin",
+          "installed": true,
+          "scmView": true,
+          "worktreeAddMs": 892.4313000000002,
+          "openWorktreeVisibleMs": 106.22940000000017,
+          "nativeWindowMs": 333,
+          "electronCreatedMs": 71.75730000000021,
+          "electronShownMs": 106.22940000000017,
+          "openWorktreeMs": 3347,
+          "cachePreserved": true,
+          "removedOnFirstAttempt": true,
+          "bundledPluginEnabled": true,
+          "shortcut": "Alt+G",
+          "handshake": true,
+          "staged": 1,
+          "multilineCommit": true,
+          "externalRefresh": true,
+          "focusRestored": "Ln 2, Col 3",
+          "hostVersion": "1.148.0"
+        }
+      ]
+    },
+    {
+      "job": 147445882904,
+      "checks": [
+        {
+          "platform": "linux",
+          "daemonSha256": "0c9413a12d3bb69dc8f81f9a88c5883730cadf5fd565d75596b27ff480868f49",
+          "vsixSha256": "d904d8a686b2b9c3deb192a0ce6bc7b0ebb0b7cf5ec055e3eadd9aa7bab6ba5e",
+          "version": "0.9.0",
+          "inlineBlame": [
+            "cursor.c",
+            "cursor.ts"
+          ],
+          "hoverLinks": true,
+          "codeLens": [
+            "cursor.c",
+            "cursor.ts"
+          ],
+          "openFileLine": 4,
+          "openCompare": true,
+          "historyRange": "1,3:cursor.ts",
+          "timelineDiff": [
+            "git",
+            "oplog",
+            "trash"
+          ],
+          "mode": "standalone",
+          "installed": true,
+          "scmView": true,
+          "worktreeAddMs": 157.88357799999994,
+          "openWorktreeVisibleMs": 91.50307500000054,
+          "nativeWindowMs": 204,
+          "electronCreatedMs": 84.59307499999977,
+          "electronShownMs": 91.50307500000054,
+          "openWorktreeMs": 3029,
+          "cachePreserved": true,
+          "removedOnFirstAttempt": true,
+          "bundledPluginEnabled": true,
+          "shortcut": "Alt+G",
+          "handshake": true,
+          "staged": 1,
+          "multilineCommit": true,
+          "externalRefresh": true,
+          "focusRestored": "Ln 2, Col 3",
+          "hostVersion": "1.148.0"
+        },
+        {
+          "platform": "linux",
+          "daemonSha256": "0c9413a12d3bb69dc8f81f9a88c5883730cadf5fd565d75596b27ff480868f49",
+          "vsixSha256": "d904d8a686b2b9c3deb192a0ce6bc7b0ebb0b7cf5ec055e3eadd9aa7bab6ba5e",
+          "version": "0.9.0",
+          "inlineBlame": [
+            "cursor.c",
+            "cursor.ts"
+          ],
+          "hoverLinks": true,
+          "codeLens": [
+            "cursor.c",
+            "cursor.ts"
+          ],
+          "openFileLine": 4,
+          "openCompare": true,
+          "historyRange": "1,3:cursor.ts",
+          "timelineDiff": [
+            "git",
+            "oplog",
+            "trash"
+          ],
+          "mode": "builtin",
+          "installed": true,
+          "scmView": true,
+          "worktreeAddMs": 179.02498099999957,
+          "openWorktreeVisibleMs": 91.7126389999994,
+          "nativeWindowMs": 207,
+          "electronCreatedMs": 84.52212099999997,
+          "electronShownMs": 91.7126389999994,
+          "openWorktreeMs": 2753,
+          "cachePreserved": true,
+          "removedOnFirstAttempt": true,
+          "bundledPluginEnabled": true,
+          "shortcut": "Alt+G",
+          "handshake": true,
+          "staged": 1,
+          "multilineCommit": true,
+          "externalRefresh": true,
+          "focusRestored": "Ln 2, Col 3",
+          "hostVersion": "1.148.0"
+        }
+      ]
+    }
+  ]
+}

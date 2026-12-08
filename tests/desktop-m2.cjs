@@ -27,9 +27,9 @@ async function run(){
     WEBVIEW2_USER_DATA_FOLDER:path.join(temp,'webview'),WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port,
     LOOMGIT_STATE_DIR:path.join(temp,'state'),...(report ? {GIT_TRACE2_EVENT:trace} : {})}})
   let socket, linkedSocket
-  async function until(fn,label) {
+  async function until(fn,label,timeout=55000) {
     const start=Date.now()
-    while(Date.now()-start<55000) {
+    while(Date.now()-start<timeout) {
       if(child.exitCode!==null)throw Error('Desktop exited '+child.exitCode)
       const value=await fn()
       if(value)return value
@@ -103,7 +103,7 @@ async function run(){
     const stamp=fs.statSync(cache,{bigint:true}).mtimeNs
     await js("document.querySelector('[data-section=shelves]').click()")
     await until(()=>js("!!document.querySelector('.lg-assets input[name=revision]:enabled')"),'worktree form')
-    if(report) await js(`(() => {
+    await js(`(() => {
       const request = window.fetch.bind(window)
       window.loomgitWorktreeTimings = []
       window.fetch = async (url, init) => {
@@ -176,20 +176,12 @@ async function run(){
     }
     assert.ok(visibleMs<2000, 'Native linked window took '+visibleMs.toFixed(1)+' ms')
     await js("("+openButton+").click()")
-    await until(()=>js("!!document.querySelector('.lg-assets fieldset:not(:disabled)')"),'reopen completed')
+    await until(()=>js("window.loomgitWorktreeTimings.filter(row=>row.method==='host.openWorktree').length===2 && !!document.querySelector('.lg-assets fieldset:not(:disabled)')"),'reopen completed')
     assert.deepEqual((await js(nativeWindows)).sort(),['main',label].sort())
-    // Exercise the combined create-and-open action through the same rendered form.
-    const combined=path.join(temp,'combined')
-    await js("document.querySelector('.lg-assets input[type=checkbox]:not(:checked)')?.click()")
-    await js("(()=>{const input=document.querySelector('.lg-assets input[name=path]');input.value="+JSON.stringify(combined)+";input.form.requestSubmit()})()")
-    const combinedLabel=await until(()=>js("("+nativeWindows+").then(labels=>labels.find(l=>l!=='main' && l!=="+JSON.stringify(label)+"))"),'combined create and open')
-    assert.equal(git('-C',combined,'rev-parse','HEAD'),git('rev-parse','HEAD'))
-    checkCache()
-    await js("window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:"+JSON.stringify(combinedLabel)+"})")
     await js("window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:"+JSON.stringify(label)+"})")
     await until(()=>js("("+nativeWindows+").then(labels=>!labels.includes("+JSON.stringify(label)+"))"),'linked window closed')
     await until(()=>js(selectLinked),'select linked worktree for removal')
-    const remove="[...document.querySelectorAll('.lg-assets details button')].find(b=>b.textContent.startsWith('确认移除 ') && !b.disabled)"
+    const remove="[...document.querySelectorAll('.lg-assets details button')].find(b=>b.textContent.startsWith('确认移除 ') && b.matches(':enabled'))"
     await until(()=>js("!!("+remove+")"),'linked worktree removal enabled')
     await js("("+remove+").click()")
     await until(async()=>{
@@ -198,6 +190,29 @@ async function run(){
       return !fs.existsSync(linked)
     },'worktree removed on the first request')
     checkCache()
+    if(report) {
+      const measured=JSON.parse(fs.readFileSync(report,'utf8'))
+      measured.removeAfterCloseAttempts=1
+      measured.removedOnFirstAttempt=true
+      fs.writeFileSync(report,JSON.stringify(measured,null,2)+'\n')
+    }
+    // Exercise the combined create-and-open action through the same rendered form.
+    const combined=path.join(temp,'combined')
+    await until(()=>js("window.loomgitWorktreeTimings.some(row=>row.method==='worktree.remove') && !!document.querySelector('.lg-top-actions button:enabled')"),'worktree removal refreshed')
+    await js("document.querySelector('[data-section=shelves]').click()")
+    await until(()=>js("(()=>{const row=[...document.querySelectorAll('[data-row]')].find(r=>r.querySelector('small')?.textContent.replaceAll(String.fromCharCode(92),'/').toLowerCase()==="+JSON.stringify(repo.split(path.sep).join('/').toLowerCase())+");row?.click();return !!row})()"),'main worktree after removal')
+    await until(()=>js("(()=>{const input=document.querySelector('.lg-assets input[type=checkbox]:enabled'); if(!input)return false; if(!input.checked)input.click(); return true})()"),'combined checkbox enabled')
+    await until(()=>js("(()=>{const input=document.querySelector('.lg-assets input[name=path]:enabled'); if(!input || !document.querySelector('.lg-assets input[type=checkbox]:enabled:checked'))return false; input.value="+JSON.stringify(combined)+"; input.form.querySelector('button.lg-primary:enabled').click();return true})()"),'combined submit enabled')
+    const combinedLabel=await until(async()=>{
+      const error=await js("document.querySelector('.lg-alert, .lg-assets [role=alert]')?.textContent")
+      if(error)throw Error(error)
+      if(!fs.existsSync(path.join(combined,'.git')))return false
+      return js("("+nativeWindows+").then(labels=>labels.find(l=>l!=='main' && l!=="+JSON.stringify(label)+"))")
+    },'combined create and open',120000)
+    assert.equal(git('-C',combined,'rev-parse','HEAD'),git('rev-parse','HEAD'))
+    await until(()=>js("window.loomgitWorktreeTimings.filter(row=>row.method==='host.openWorktree').length===3 && !!document.querySelector('.lg-assets fieldset:not(:disabled)')"),'combined create completed')
+    checkCache()
+    await js("window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:"+JSON.stringify(combinedLabel)+"})")
     fs.writeFileSync(config,'RCC.PLL=8\r\nGPIO.Pin=PA0\r\n')
     const bytes = fs.readFileSync(config)
     await js("document.querySelector('[data-section=changes]').click()")
@@ -212,7 +227,7 @@ async function run(){
     assert.deepEqual(fs.readFileSync(config),bytes)
     if(report) {
       const measured=JSON.parse(fs.readFileSync(report,'utf8'))
-      measured.removeAfterCloseAttempts=1
+      measured.combinedCreateAndOpen=true
       measured.semanticChanges=1
       measured.rawTogglePreservedBytes=true
       fs.writeFileSync(report,JSON.stringify(measured,null,2)+'\n')

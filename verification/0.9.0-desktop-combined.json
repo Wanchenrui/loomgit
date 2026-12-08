@@ -1,0 +1,43 @@
+{
+  "rpc": [
+    {
+      "method": "worktree.add",
+      "startMs": 7.099853515625,
+      "endMs": 22900.599853515625
+    },
+    {
+      "method": "repository.snapshot",
+      "startMs": 22900.7998046875,
+      "endMs": 24491.599853515625
+    },
+    {
+      "method": "changelist.list",
+      "startMs": 24495.89990234375,
+      "endMs": 24502.2998046875
+    },
+    {
+      "method": "host.openWorktree",
+      "startMs": 24529.199951171875,
+      "endMs": 25638.199951171875
+    }
+  ],
+  "capturedAt": "2026-12-08T12:31:23.608Z",
+  "sha256": "c070d90c6972d5d7ba102606a7eef81d03b70c3a997b2a3798f89c9d302f767a",
+  "gitStartMs": 10894,
+  "gitDurationMs": 5194.635,
+  "gitExitMs": 15891,
+  "worktreeAddMs": 24516.8241,
+  "webViewTargetMs": 1128,
+  "visibleMs": 1122.4375999999975,
+  "openWorktreeVisibleMs": 1122.4375999999975,
+  "visibilityMethod": "tauri.isVisible",
+  "repositoryReadyMs": 3546.4458000000013,
+  "cachePreserved": true,
+  "removeAfterCloseAttempts": 1,
+  "removedOnFirstAttempt": true,
+  "combinedCreateAndOpen": true,
+  "semanticChanges": 1,
+  "rawTogglePreservedBytes": true,
+  "scope": "Worktree and embedded semantic diff sections of tests/desktop-m2.cjs with a fresh two-file fixture",
+  "version": "0.9.0"
+}

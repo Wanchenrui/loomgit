@@ -1,0 +1,20 @@
+{
+  "daemonSha256": "96448bea363e88bac79bb4732c0e02e2125714f9d8932de81ef75cb302584c21",
+  "pluginSha256": "f54c4143789a69d9a3e06fce9f966b8a5142f97d5eb9ba368d3ce8b87cfaea5e",
+  "rpcCalls": 43,
+  "ollamaRequests": 3,
+  "httpsRequests": 13,
+  "leakedTokenCount": 0,
+  "lockedBytesSent": 0,
+  "rejectedPlans": 10,
+  "attemptedAttacks": 10,
+  "fingerprintMismatchBlocked": true,
+  "guestTamperBlocked": true,
+  "staleHunkBlocked": true,
+  "hostRequestAndResponseValidated": true,
+  "conflictSides": 3,
+  "planRolledBack": true,
+  "uninstalled": true,
+  "run": "https://github.com/Wanchenrui/loomgit/actions/runs/48057262153",
+  "vsixSha256": "d904d8a686b2b9c3deb192a0ce6bc7b0ebb0b7cf5ec055e3eadd9aa7bab6ba5e"
+}

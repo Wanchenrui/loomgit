@@ -1,0 +1,387 @@
+{
+  "mode": "Native",
+  "executable": "D:\\tool\\LoomGit-M5-QA\\desktop\\installed\\loomgit-desktop.exe",
+  "requestedSamples": 15,
+  "results": [
+    {
+      "sample": 1,
+      "processStartedMs": 62.78,
+      "selectorMs": 152.78,
+      "page": {
+        "observedReactMs": 3834,
+        "navigationMs": 3725,
+        "domMs": 3759,
+        "reactCommitMs": 3766,
+        "repositoryVisibleMs": 3965,
+        "version": "0.9.0",
+        "verifiedFile": "file.txt"
+      },
+      "stages": [
+        "loomgit.startup entry 6 us",
+        "loomgit.startup native-dialog-init 13661 us",
+        "loomgit.startup native-dialog-shown 67963 us",
+        "loomgit.startup native-input-ready 331513 us",
+        "loomgit.startup tauri-run 353362 us",
+        "loomgit.startup webview-created 3645483 us",
+        "loomgit.startup navigation-start 3653222 us",
+        "loomgit.startup navigation-end 3673823 us",
+        "loomgit.startup react-ready 3750288 us"
+      ]
+    },
+    {
+      "sample": 2,
+      "processStartedMs": 43.55,
+      "selectorMs": 259.97,
+      "page": {
+        "observedReactMs": 3359,
+        "navigationMs": 3021,
+        "domMs": 3289,
+        "reactCommitMs": 3295,
+        "repositoryVisibleMs": 3542,
+        "version": "0.9.0",
+        "verifiedFile": "file.txt"
+      },
+      "stages": [
+        "loomgit.startup entry 8 us",
+        "loomgit.startup native-dialog-init 8482 us",
+        "loomgit.startup native-dialog-shown 42231 us",
+        "loomgit.startup native-input-ready 183156 us",
+        "loomgit.startup tauri-run 222908 us",
+        "loomgit.startup webview-created 2958496 us",
+        "loomgit.startup navigation-start 3198428 us",
+        "loomgit.startup navigation-end 3221010 us",
+        "loomgit.startup react-ready 3291169 us"
+      ]
+    },
+    {
+      "sample": 3,
+      "processStartedMs": 40.27,
+      "selectorMs": 206.13,
+      "page": {
+        "observedReactMs": 2828,
+        "navigationMs": 2735,
+        "domMs": 2768,
+        "reactCommitMs": 2774,
+        "repositoryVisibleMs": 3023,
+        "version": "0.9.0",
+        "verifiedFile": "file.txt"
+      },
+      "stages": [
+        "loomgit.startup entry 6 us",
+        "loomgit.startup native-dialog-init 7032 us",
+        "loomgit.startup native-dialog-shown 35226 us",
+        "loomgit.startup native-input-ready 144533 us",
+        "loomgit.startup tauri-run 171690 us",
+        "loomgit.startup webview-created 2677908 us",
+        "loomgit.startup navigation-start 2686903 us",
+        "loomgit.startup navigation-end 2705744 us",
+        "loomgit.startup react-ready 2767370 us"
+      ]
+    },
+    {
+      "sample": 4,
+      "processStartedMs": 38.38,
+      "selectorMs": 227.89,
+      "page": {
+        "observedReactMs": 3277,
+        "navigationMs": 3174,
+        "domMs": 3209,
+        "reactCommitMs": 3216,
+        "repositoryVisibleMs": 3427,
+        "version": "0.9.0",
+        "verifiedFile": "file.txt"
+      },
+      "stages": [
+        "loomgit.startup entry 6 us",
+        "loomgit.startup native-dialog-init 7175 us",
+        "loomgit.startup native-dialog-shown 33865 us",
+        "loomgit.startup native-input-ready 149784 us",
+        "loomgit.startup tauri-run 186556 us",
+        "loomgit.startup webview-created 3116652 us",
+        "loomgit.startup navigation-start 3126666 us",
+        "loomgit.startup navigation-end 3145291 us",
+        "loomgit.startup react-ready 3213857 us"
+      ]
+    },
+    {
+      "sample": 5,
+      "processStartedMs": 45.73,
+      "selectorMs": 299.56,
+      "page": {
+        "observedReactMs": 4127,
+        "navigationMs": 4021,
+        "domMs": 4053,
+        "reactCommitMs": 4059,
+        "repositoryVisibleMs": 4257,
+        "version": "0.9.0",
+        "verifiedFile": "file.txt"
+      },
+      "stages": [
+        "loomgit.startup entry 7 us",
+        "loomgit.startup native-dialog-init 11261 us",
+        "loomgit.startup native-dialog-shown 45190 us",
+        "loomgit.startup native-input-ready 225472 us",
+        "loomgit.startup tauri-run 257483 us",
+        "loomgit.startup webview-created 3951552 us",
+        "loomgit.startup navigation-start 3959714 us",
+        "loomgit.startup navigation-end 3977887 us",
+        "loomgit.startup react-ready 4054346 us"
+      ]
+    },
+    {
+      "sample": 6,
+      "processStartedMs": 42.16,
+      "selectorMs": 243.59,
+      "page": {
+        "observedReactMs": 3265,
+        "navigationMs": 3143,
+        "domMs": 3178,
+        "reactCommitMs": 3185,
+        "repositoryVisibleMs": 3549,
+        "version": "0.9.0",
+        "verifiedFile": "file.txt"
+      },
+      "stages": [
+        "loomgit.startup entry 6 us",
+        "loomgit.startup native-dialog-init 9620 us",
+        "loomgit.startup native-dialog-shown 45673 us",
+        "loomgit.startup native-input-ready 173331 us",
+        "loomgit.startup tauri-run 199865 us",
+        "loomgit.startup webview-created 3077981 us",
+        "loomgit.startup navigation-start 3088641 us",
+        "loomgit.startup navigation-end 3107281 us",
+        "loomgit.startup react-ready 3194293 us"
+      ]
+    },
+    {
+      "sample": 7,
+      "processStartedMs": 38.92,
+      "selectorMs": 191.41,
+      "page": {
+        "observedReactMs": 2729,
+        "navigationMs": 2635,
+        "domMs": 2668,
+        "reactCommitMs": 2674,
+        "repositoryVisibleMs": 2855,
+        "version": "0.9.0",
+        "verifiedFile": "file.txt"
+      },
+      "stages": [
+        "loomgit.startup entry 5 us",
+        "loomgit.startup native-dialog-init 8206 us",
+        "loomgit.startup native-dialog-shown 34698 us",
+        "loomgit.startup native-input-ready 130238 us",
+        "loomgit.startup tauri-run 157194 us",
+        "loomgit.startup webview-created 2579238 us",
+        "loomgit.startup navigation-start 2586892 us",
+        "loomgit.startup navigation-end 2606729 us",
+        "loomgit.startup react-ready 2667929 us"
+      ]
+    },
+    {
+      "sample": 8,
+      "processStartedMs": 37.98,
+      "selectorMs": 185.73,
+      "page": {
+        "observedReactMs": 2730,
+        "navigationMs": 2638,
+        "domMs": 2671,
+        "reactCommitMs": 2677,
+        "repositoryVisibleMs": 2903,
+        "version": "0.9.0",
+        "verifiedFile": "file.txt"
+      },
+      "stages": [
+        "loomgit.startup entry 7 us",
+        "loomgit.startup native-dialog-init 6267 us",
+        "loomgit.startup native-dialog-shown 32167 us",
+        "loomgit.startup native-input-ready 129775 us",
+        "loomgit.startup tauri-run 156843 us",
+        "loomgit.startup webview-created 2587916 us",
+        "loomgit.startup navigation-start 2595877 us",
+        "loomgit.startup navigation-end 2615230 us",
+        "loomgit.startup react-ready 2675463 us"
+      ]
+    },
+    {
+      "sample": 9,
+      "processStartedMs": 37.1,
+      "selectorMs": 190.98,
+      "page": {
+        "observedReactMs": 2741,
+        "navigationMs": 2637,
+        "domMs": 2671,
+        "reactCommitMs": 2678,
+        "repositoryVisibleMs": 2869,
+        "version": "0.9.0",
+        "verifiedFile": "file.txt"
+      },
+      "stages": [
+        "loomgit.startup entry 9 us",
+        "loomgit.startup native-dialog-init 7987 us",
+        "loomgit.startup native-dialog-shown 35236 us",
+        "loomgit.startup native-input-ready 131182 us",
+        "loomgit.startup tauri-run 156946 us",
+        "loomgit.startup webview-created 2583411 us",
+        "loomgit.startup navigation-start 2592207 us",
+        "loomgit.startup navigation-end 2611132 us",
+        "loomgit.startup react-ready 2682731 us"
+      ]
+    },
+    {
+      "sample": 10,
+      "processStartedMs": 38.16,
+      "selectorMs": 97.15,
+      "page": {
+        "observedReactMs": 2914,
+        "navigationMs": 2814,
+        "domMs": 2850,
+        "reactCommitMs": 2856,
+        "repositoryVisibleMs": 3099,
+        "version": "0.9.0",
+        "verifiedFile": "file.txt"
+      },
+      "stages": [
+        "loomgit.startup entry 6 us",
+        "loomgit.startup native-dialog-init 8131 us",
+        "loomgit.startup native-dialog-shown 34690 us",
+        "loomgit.startup native-input-ready 139562 us",
+        "loomgit.startup tauri-run 155141 us",
+        "loomgit.startup webview-created 2758472 us",
+        "loomgit.startup navigation-start 2768555 us",
+        "loomgit.startup navigation-end 2789384 us",
+        "loomgit.startup react-ready 2854013 us"
+      ]
+    },
+    {
+      "sample": 11,
+      "processStartedMs": 38.82,
+      "selectorMs": 200.02,
+      "page": {
+        "observedReactMs": 3447,
+        "navigationMs": 3346,
+        "domMs": 3381,
+        "reactCommitMs": 3387,
+        "repositoryVisibleMs": 3570,
+        "version": "0.9.0",
+        "verifiedFile": "file.txt"
+      },
+      "stages": [
+        "loomgit.startup entry 8 us",
+        "loomgit.startup native-dialog-init 8287 us",
+        "loomgit.startup native-dialog-shown 33295 us",
+        "loomgit.startup native-input-ready 133674 us",
+        "loomgit.startup tauri-run 163763 us",
+        "loomgit.startup webview-created 3285681 us",
+        "loomgit.startup navigation-start 3294532 us",
+        "loomgit.startup navigation-end 3314386 us",
+        "loomgit.startup react-ready 3382187 us"
+      ]
+    },
+    {
+      "sample": 12,
+      "processStartedMs": 57.94,
+      "selectorMs": 351.46,
+      "page": {
+        "observedReactMs": 2966,
+        "navigationMs": 2905,
+        "domMs": 2939,
+        "reactCommitMs": 2946,
+        "repositoryVisibleMs": 3124,
+        "version": "0.9.0",
+        "verifiedFile": "file.txt"
+      },
+      "stages": [
+        "loomgit.startup entry 6 us",
+        "loomgit.startup native-dialog-init 18073 us",
+        "loomgit.startup native-dialog-shown 60960 us",
+        "loomgit.startup native-input-ready 234464 us",
+        "loomgit.startup tauri-run 264064 us",
+        "loomgit.startup webview-created 2793690 us",
+        "loomgit.startup navigation-start 2801790 us",
+        "loomgit.startup navigation-end 2821347 us",
+        "loomgit.startup react-ready 2885117 us"
+      ]
+    },
+    {
+      "sample": 13,
+      "processStartedMs": 40.28,
+      "selectorMs": 104.76,
+      "page": {
+        "observedReactMs": 2833,
+        "navigationMs": 2743,
+        "domMs": 2775,
+        "reactCommitMs": 2781,
+        "repositoryVisibleMs": 2963,
+        "version": "0.9.0",
+        "verifiedFile": "file.txt"
+      },
+      "stages": [
+        "loomgit.startup entry 6 us",
+        "loomgit.startup native-dialog-init 7788 us",
+        "loomgit.startup native-dialog-shown 37996 us",
+        "loomgit.startup native-input-ready 177743 us",
+        "loomgit.startup tauri-run 192410 us",
+        "loomgit.startup webview-created 2683181 us",
+        "loomgit.startup navigation-start 2691832 us",
+        "loomgit.startup navigation-end 2709721 us",
+        "loomgit.startup react-ready 2770047 us"
+      ]
+    },
+    {
+      "sample": 14,
+      "processStartedMs": 39.21,
+      "selectorMs": 97.13,
+      "page": {
+        "observedReactMs": 2844,
+        "navigationMs": 2752,
+        "domMs": 2782,
+        "reactCommitMs": 2789,
+        "repositoryVisibleMs": 3016,
+        "version": "0.9.0",
+        "verifiedFile": "file.txt"
+      },
+      "stages": [
+        "loomgit.startup entry 6 us",
+        "loomgit.startup native-dialog-init 7273 us",
+        "loomgit.startup native-dialog-shown 32775 us",
+        "loomgit.startup native-input-ready 138364 us",
+        "loomgit.startup tauri-run 155106 us",
+        "loomgit.startup webview-created 2695752 us",
+        "loomgit.startup navigation-start 2702791 us",
+        "loomgit.startup navigation-end 2720460 us",
+        "loomgit.startup react-ready 2782117 us"
+      ]
+    },
+    {
+      "sample": 15,
+      "processStartedMs": 46.66,
+      "selectorMs": 193.77,
+      "page": {
+        "observedReactMs": 3195,
+        "navigationMs": 3090,
+        "domMs": 3129,
+        "reactCommitMs": 3136,
+        "repositoryVisibleMs": 3371,
+        "version": "0.9.0",
+        "verifiedFile": "file.txt"
+      },
+      "stages": [
+        "loomgit.startup entry 9 us",
+        "loomgit.startup native-dialog-init 12047 us",
+        "loomgit.startup native-dialog-shown 41228 us",
+        "loomgit.startup native-input-ready 124471 us",
+        "loomgit.startup tauri-run 154772 us",
+        "loomgit.startup webview-created 3027164 us",
+        "loomgit.startup navigation-start 3037241 us",
+        "loomgit.startup navigation-end 3059679 us",
+        "loomgit.startup react-ready 3128774 us"
+      ]
+    }
+  ],
+  "version": "0.9.0",
+  "measuredAt": "2026-12-08T20:10:02.262540+08:00",
+  "sha256": "c070d90c6972d5d7ba102606a7eef81d03b70c3a997b2a3798f89c9d302f767a",
+  "medianMs": 193.77,
+  "pass": true
+}

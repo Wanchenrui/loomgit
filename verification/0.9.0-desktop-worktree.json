@@ -1,0 +1,48 @@
+{
+  "rpc": [
+    {
+      "method": "worktree.add",
+      "startMs": 5.599853515625,
+      "endMs": 13268.5
+    },
+    {
+      "method": "repository.snapshot",
+      "startMs": 13268.7998046875,
+      "endMs": 14120.5
+    },
+    {
+      "method": "changelist.list",
+      "startMs": 14124.2998046875,
+      "endMs": 14129
+    },
+    {
+      "method": "host.openWorktree",
+      "startMs": 14134.099853515625,
+      "endMs": 15045
+    },
+    {
+      "method": "repository.snapshot",
+      "startMs": 14171.199951171875,
+      "endMs": 15600.099853515625
+    },
+    {
+      "method": "changelist.list",
+      "startMs": 15600.89990234375,
+      "endMs": 15605
+    }
+  ],
+  "capturedAt": "2026-12-08T12:26:59.354Z",
+  "sha256": "c070d90c6972d5d7ba102606a7eef81d03b70c3a997b2a3798f89c9d302f767a",
+  "gitStartMs": 5552,
+  "gitDurationMs": 3883.1549999999997,
+  "gitExitMs": 9299,
+  "worktreeAddMs": 14127.102000000014,
+  "webViewTargetMs": 939.4685999999929,
+  "visibleMs": 935.185999999987,
+  "openWorktreeVisibleMs": 935.185999999987,
+  "visibilityMethod": "tauri.isVisible",
+  "repositoryReadyMs": 2949.5187999999907,
+  "cachePreserved": true,
+  "removeAfterCloseAttempts": 1,
+  "removedOnFirstAttempt": true
+}

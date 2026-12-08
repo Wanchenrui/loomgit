@@ -1,0 +1,64 @@
+{
+  "tip": {
+    "head": "7e8c795f50be75645e62bb89b2da3a806f088be1",
+    "index": "2d95becc3728fd210d4cd83a6a702b9d36b18101af438d6eed969c6ee5d61ec0",
+    "work": "0fa43fba98b07ffea28dbe16e4973c50ba51f8e730fb5a572e533a6f2de0968f",
+    "stash": ""
+  },
+  "restored": [
+    {
+      "expected": {
+        "head": "71128c0f00352fc4cbda95e9d0cd83e2e2d04368",
+        "index": "bbbb7a3e56bead843e28e9918d435de7fdefd805e27e61bd0f084de2a83c9e50",
+        "work": "0fa43fba98b07ffea28dbe16e4973c50ba51f8e730fb5a572e533a6f2de0968f",
+        "stash": ""
+      },
+      "actual": {
+        "head": "71128c0f00352fc4cbda95e9d0cd83e2e2d04368",
+        "index": "bbbb7a3e56bead843e28e9918d435de7fdefd805e27e61bd0f084de2a83c9e50",
+        "work": "0fa43fba98b07ffea28dbe16e4973c50ba51f8e730fb5a572e533a6f2de0968f",
+        "stash": ""
+      },
+      "milliseconds": 20963.3505,
+      "trigger": "z"
+    },
+    {
+      "expected": {
+        "head": "71128c0f00352fc4cbda95e9d0cd83e2e2d04368",
+        "index": "bbbb7a3e56bead843e28e9918d435de7fdefd805e27e61bd0f084de2a83c9e50",
+        "work": "0fa43fba98b07ffea28dbe16e4973c50ba51f8e730fb5a572e533a6f2de0968f",
+        "stash": ""
+      },
+      "actual": {
+        "head": "71128c0f00352fc4cbda95e9d0cd83e2e2d04368",
+        "index": "bbbb7a3e56bead843e28e9918d435de7fdefd805e27e61bd0f084de2a83c9e50",
+        "work": "0fa43fba98b07ffea28dbe16e4973c50ba51f8e730fb5a572e533a6f2de0968f",
+        "stash": ""
+      },
+      "milliseconds": 13781.41730000003,
+      "trigger": "Control+z"
+    },
+    {
+      "expected": {
+        "head": "71128c0f00352fc4cbda95e9d0cd83e2e2d04368",
+        "index": "9d37893d9a4c54b280c1f4e8e81774b026fe43596052c7c4fcc2180dc67ca703",
+        "work": "0fa43fba98b07ffea28dbe16e4973c50ba51f8e730fb5a572e533a6f2de0968f",
+        "stash": ""
+      },
+      "actual": {
+        "head": "71128c0f00352fc4cbda95e9d0cd83e2e2d04368",
+        "index": "9d37893d9a4c54b280c1f4e8e81774b026fe43596052c7c4fcc2180dc67ca703",
+        "work": "0fa43fba98b07ffea28dbe16e4973c50ba51f8e730fb5a572e533a6f2de0968f",
+        "stash": ""
+      },
+      "milliseconds": 16318.63459999999,
+      "trigger": "z"
+    }
+  ],
+  "bundle": "3790c87a0b5d5b9b34c37f73d415a00d5342b7c3ce6a93fa238099a31dd017ef",
+  "patch": "3f8e1dc0b64ea8fff4e767fddad6c5516bc075adfc1a8e950280be84c406c557",
+  "commit": "c2e0dde",
+  "daemonSha256": "53163b4a844beebd3c164d8817da006c988366e49f4d107a16b594a717b2b901",
+  "environment": "Windows Edge local, concurrent Rust builds and four Eclipse QA instances",
+  "purpose": "Byte restoration under load on the preliminary build"
+}
