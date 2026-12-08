@@ -15,6 +15,7 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.ui.*;
 import org.eclipse.ui.handlers.HandlerUtil;
 import org.eclipse.ui.ide.IDE;
+import org.eclipse.ui.part.FileEditorInput;
 import org.eclipse.ui.texteditor.ITextEditor;
 
 public final class EditorHandler extends AbstractHandler {
@@ -108,7 +109,14 @@ public final class EditorHandler extends AbstractHandler {
             int column = params.has("column") ? Math.max(1, params.get("column").getAsInt()) : 1;
             later(window, () -> {
                 try {
-                    IEditorPart part = IDE.openEditor(window.getActivePage(), file, true);
+                    IWorkbenchPage page = window.getActivePage();
+                    IEditorPart part = page.findEditor(new FileEditorInput(file));
+                    if (part != null) page.activate(part);
+                    else {
+                        IEditorDescriptor descriptor = window.getWorkbench().getEditorRegistry().getDefaultEditor(file.getName());
+                        part = descriptor != null && descriptor.isInternal()
+                            ? IDE.openEditor(page, file, descriptor.getId(), true) : IDE.openEditor(page, file, true);
+                    }
                     ITextEditor text = part instanceof ITextEditor ? (ITextEditor)part : part.getAdapter(ITextEditor.class);
                     if (text != null) {
                         IDocument document = text.getDocumentProvider().getDocument(text.getEditorInput());

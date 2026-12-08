@@ -81,8 +81,6 @@ final class WorkbenchPanel {
         };
         if (panels.put(pane, retry) == null) pane.addDisposeListener(event -> panels.remove(pane));
         if (UIPlugin.get().getPreferenceStore().getBoolean("native")) { new NativePanel(pane, repo, retry); return; }
-        Display display = pane.getDisplay();
-        Browser browser;
         try {
             String fixed = UIPlugin.get().getPreferenceStore().getString("edgeDir").trim();
             if (!fixed.isEmpty()) {
@@ -93,7 +91,19 @@ final class WorkbenchPanel {
                 else System.setProperty("org.eclipse.swt.browser.EdgeDir", initialRuntime);
             }
             runtimeOverridden = !fixed.isEmpty();
+        } catch (RuntimeException failure) {
+            CorePlugin.log(failure); new NativePanel(pane, repo, retry); return;
+        }
+        Runnable open = () -> openGraphical(pane, window, repo, escape, history, retry);
+        if (EdgeStartup.required()) EdgeStartup.prepare(pane, open, () -> new NativePanel(pane, repo, retry));
+        else open.run();
+    }
+    private static void openGraphical(Composite pane, IWorkbenchWindow window, Path repo, Runnable escape, JsonObject history, Runnable retry) {
+        Display display = pane.getDisplay();
+        Browser browser;
+        try {
             browser = new Browser(pane, Platform.OS_WIN32.equals(Platform.getOS()) ? SWT.EDGE : SWT.WEBKIT);
+            EdgeStartup.attached(browser);
             if (UIPlugin.get().getBundle().getEntry("web/index.html") == null) {
                 browser.dispose(); throw new IllegalStateException("Workbench assets missing");
             }

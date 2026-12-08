@@ -19,8 +19,8 @@
       "sha256": "d904d8a686b2b9c3deb192a0ce6bc7b0ebb0b7cf5ec055e3eadd9aa7bab6ba5e"
     },
     "loomgit-eclipse-p2-0.9.0.zip": {
-      "bytes": 8458410,
-      "sha256": "97a520eccd8bb700b9c96aae0bb45d1eea419dbf642f316eef1fcccf07508760"
+      "bytes": 8461893,
+      "sha256": "bef5261e17694c8c4ff2897ff0784ae6e444e1cba681fe4ecad6188ead0086cf"
     },
     "loomgit-plugin-ai-0.9.0.zip": {
       "bytes": 25238,
@@ -35,7 +35,7 @@
   "classCounts": {
     "core": 4,
     "gson": 207,
-    "ui": 20,
+    "ui": 21,
     "egit.bridge": 1
   },
   "dependencyClassMajors": {},
