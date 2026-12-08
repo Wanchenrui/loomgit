@@ -30,13 +30,14 @@ foreach ($target in 'egit','cdt') {
     $install = Join-Path $run 'eclipse'
     $launcher = (Get-ChildItem "$install\plugins\org.eclipse.equinox.launcher_*.jar" | Select-Object -First 1).FullName
     $director = @('-jar',$launcher,'-nosplash','-install',$install,'-configuration',"$install\configuration",'-application','org.eclipse.equinox.p2.director','-roaming','-destination',$install,'-bundlepool',$install,'-profile','SDKProfile','-consolelog')
-    & java @director -repository $TargetRepository -installIU "org.eclipse.$target.feature.group"
+    $features = if ($target -eq 'egit') { 'org.eclipse.egit.feature.group,org.eclipse.cdt.feature.group' } else { 'org.eclipse.cdt.feature.group' }
+    & java @director -repository $TargetRepository -installIU $features
     if ($LASTEXITCODE) { throw "Target platform installation failed: $target" }
     & java @director -repository $localSite -installIU 'com.loomgit.eclipse.feature.feature.group'
     if ($LASTEXITCODE) { throw "Offline LoomGit installation failed: $target" }
-    $native = Join-Path $install 'plugins\com.loomgit.eclipse.core_0.8.0\bin\win32-x86_64\loomgit-daemon.exe'
+    $native = Join-Path $install 'plugins\com.loomgit.eclipse.core_0.9.0\bin\win32-x86_64\loomgit-daemon.exe'
     if (!(Test-Path -LiteralPath $native -PathType Leaf)) { throw 'P2 did not install the native executable.' }
-    & "$PSScriptRoot\Run-InstalledSmoke.ps1" -Install $install -Target $target -RunDirectory "$run\smoke" -CdtEditor:($target -eq 'cdt')
+    & "$PSScriptRoot\Run-InstalledSmoke.ps1" -Install $install -Target $target -RunDirectory "$run\smoke" -CdtEditor
     if ($LASTEXITCODE) { throw "Workbench smoke failed: $target" }
 }
 Write-Output "Verified $base"

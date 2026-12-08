@@ -35,6 +35,12 @@ public final class Probe implements IStartup {
         if (file == null) return;
         result = Path.of(file);
         display = PlatformUI.getWorkbench().getDisplay();
+        // Eclipse can run startup contributions serially. Release its job before waiting for other bundles.
+        Thread probe = new Thread(this::execute, "LoomGit installation probe");
+        probe.setDaemon(true);
+        probe.start();
+    }
+    private void execute() {
         try {
             run();
             System.out.println("LOOMGIT_SMOKE PASS");
@@ -67,13 +73,24 @@ public final class Probe implements IStartup {
             return " [part=" + (part == null ? "none" : part.getTitle()) + ", caret=" + ((TextSelection)editor.getSelectionProvider().getSelection()).getOffset()
                 + ", focus=" + (focus == null ? "none" : focus.getClass().getSimpleName()) + "]";
         });
+        if (name.toLowerCase(java.util.Locale.ROOT).contains("native")) {
+            debug += ui(() -> {
+                for (Shell shell : display.getShells()) {
+                    if (shell.isDisposed() || !shell.getText().equals("LoomGit Workbench")) continue;
+                    Label status = (Label)widget(shell, c -> c instanceof Label);
+                    if (status != null) return " [native status=" + status.getText() + "]";
+                }
+                return "";
+            });
+            debug += " [index=" + git("ls-files", "--stage", "--", "external-refresh.txt").trim() + "]";
+        }
         throw new AssertionError("Timeout: " + name + " " + debug);
     }
     private String git(String... args) throws Exception {
         java.util.List<String> command = new java.util.ArrayList<>();
         command.add("git"); command.add("-C"); command.add(repo.toString());
         java.util.Collections.addAll(command, args);
-        Process p = new ProcessBuilder(command).redirectErrorStream(true).start();
+        Process p = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start();
         String s = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         return p.waitFor() == 0 ? s.replace("\r\n", "\n") : "";
     }
@@ -83,6 +100,12 @@ public final class Probe implements IStartup {
             if (c instanceof Composite) { Browser nested = find((Composite)c); if (nested != null) return nested; }
         }
         return null;
+    }
+    private boolean ready(Browser control) {
+        if (control == null || control.isDisposed()) return false;
+        // On older vendor SWT, Browser exists before ICoreWebView2 becomes available.
+        try { return control.getUrl().startsWith("http://127.0.0.1:"); }
+        catch (NullPointerException | org.eclipse.swt.SWTException pending) { return false; }
     }
     private boolean js(String code) throws Exception {
         return Boolean.TRUE.equals(ui(() -> browser.evaluate(code)));
@@ -146,7 +169,167 @@ public final class Probe implements IStartup {
             return false;
         }));
         until("native commit persisted", () -> git("log","-1","--format=%B").trim().equals("test: SWT fallback\n\nbody"));
+        String expected = git("rev-parse", "HEAD^").trim();
+        until("Native panel offers Fixed Runtime and Undo", () -> ui(() -> {
+            for (Shell shell : display.getShells()) {
+                if (shell.isDisposed() || !shell.getText().equals("LoomGit Workbench")) continue;
+                Button runtime = (Button)widget(shell, c -> c instanceof Button && ((Button)c).getText().contains("WebView2 Runtime"));
+                Button undo = (Button)widget(shell, c -> c instanceof Button && ((Button)c).getText().equals("撤销上一步操作"));
+                if (runtime == null || undo == null || !undo.isEnabled()) continue;
+                undo.notifyListeners(org.eclipse.swt.SWT.Selection, new Event());
+                return true;
+            }
+            return false;
+        }));
+        until("Native undo restored HEAD and staged bytes", () -> git("rev-parse", "HEAD").trim().equals(expected)
+            && git("show", ":external-refresh.txt").equals("external\n"));
+        String runtime = System.getProperty("loomgit.smoke.runtime", "");
+        Class<?> settings = Platform.getBundle("com.loomgit.eclipse.ui").loadClass("com.loomgit.eclipse.ui.Preferences");
+        java.lang.reflect.Method valid = settings.getDeclaredMethod("validRuntime", String.class);
+        valid.setAccessible(true);
+        check("Reject invalid WebView2 directory", Boolean.FALSE.equals(valid.invoke(null, repo.toString())));
+        if (!runtime.isEmpty()) {
+            check("Accept local WebView2 runtime", Boolean.TRUE.equals(valid.invoke(null, runtime)));
+            var store = org.eclipse.core.runtime.preferences.InstanceScope.INSTANCE.getNode("com.loomgit.eclipse.ui");
+            store.put("edgeDir", runtime);
+            store.putBoolean("native", false);
+            Class<?> workbench = Platform.getBundle("com.loomgit.eclipse.ui").loadClass("com.loomgit.eclipse.ui.WorkbenchPanel");
+            java.lang.reflect.Method reload = workbench.getDeclaredMethod("reloadRuntime");
+            reload.setAccessible(true);
+            ui(() -> { reload.invoke(null); return null; });
+            until("Switched from SWT to live local WebView2", () -> ui(() -> {
+                for (Shell shell : display.getShells()) {
+                    if (shell.isDisposed() || !shell.getText().equals("LoomGit Workbench")) continue;
+                    Browser live = find(shell);
+                    if (ready(live))
+                        return Boolean.TRUE.equals(live.evaluate("return !!document.querySelector('.lg-repo-label')"));
+                }
+                return false;
+            }));
+        }
         ui(() -> { for(Shell shell : display.getShells()) if (!shell.isDisposed() && shell.getText().equals("LoomGit Workbench")) shell.close(); return null; });
+    }
+    private void dockedRuntime() throws Exception {
+        var monitor = Platform.getBundle("org.eclipse.ui.monitoring");
+        if (monitor != null) until("Eclipse UI monitor active before first docked view", () ->
+            monitor.getState() == org.osgi.framework.Bundle.ACTIVE);
+        var prefs = org.eclipse.core.runtime.preferences.InstanceScope.INSTANCE.getNode("com.loomgit.eclipse.ui");
+        prefs.putBoolean("native", true);
+        ui(() -> window.getActivePage().showView("com.loomgit.eclipse.view"));
+        until("Docked workbench first opened in native SWT", () -> ui(() -> {
+            Button button = (Button)widget(window.getShell(), c -> c instanceof Button
+                && ((Button)c).getText().contains("WebView2 Runtime"));
+            return button != null && button.isVisible();
+        }));
+        Path runtime = Path.of(System.getProperty("loomgit.smoke.runtime"));
+        Path exe = runtime.resolve("msedgewebview2.exe");
+        var bundle = Platform.getBundle("com.loomgit.eclipse.ui");
+        var validate = bundle.loadClass("com.loomgit.eclipse.ui.Preferences").getDeclaredMethod("validRuntime", String.class);
+        validate.setAccessible(true);
+        check("First browser runtime path validated", Boolean.TRUE.equals(validate.invoke(null, runtime.toString())));
+        prefs.put("edgeDir", runtime.toString());
+        prefs.putBoolean("native", false);
+        var reload = bundle.loadClass("com.loomgit.eclipse.ui.WorkbenchPanel").getDeclaredMethod("reloadRuntime");
+        reload.setAccessible(true);
+        ui(() -> { reload.invoke(null); return null; });
+        until("Docked SWT switched to the graphical workbench", () -> ui(() ->
+            widget(window.getShell(), c -> c instanceof Browser && c.isVisible() && ready((Browser)c)
+                && Boolean.TRUE.equals(((Browser)c).evaluate("return !!document.querySelector('.lg-repo-label')"))) != null));
+        until("Browser process uses selected msedgewebview2.exe", () -> {
+            try (var processes = ProcessHandle.current().descendants()) {
+                return processes.map(p -> p.info().command().orElse("")).anyMatch(path -> {
+                    try { return !path.isEmpty() && Files.isSameFile(Path.of(path), exe); }
+                    catch (IOException missing) { return false; }
+                });
+            }
+        });
+        ui(() -> { window.getActivePage().activate(editor); editor.setFocus(); return null; });
+    }
+    private void openSample() throws Exception {
+        ui(() -> { window.getService(IHandlerService.class).executeCommand("com.loomgit.eclipse.open", null); return null; });
+        until("Workbench opened for source navigation", () -> ui(() -> {
+            for (Shell shell : display.getShells()) if (!shell.isDisposed() && shell.getText().equals("LoomGit Workbench")) {
+                browser = find(shell);
+                if (ready(browser)) return true;
+            }
+            return false;
+        }));
+        until("Selected tracked sample in workbench", () -> js(
+            "const row=[...document.querySelectorAll('[data-row]')].find(x=>x.querySelector('strong')?.textContent==='sample.txt');"
+            + "if(!row)return false;row.click();return true"));
+        until("Source actions enabled", () -> js("return !!document.querySelector('input[aria-label=源文件行号]')"));
+    }
+    private void hostNavigation() throws Exception {
+        openSample();
+        js("const a=document.querySelector('input[aria-label=源文件行号]');"
+            + "Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(a,'3');"
+            + "a.dispatchEvent(new Event('input',{bubbles:true}));return true");
+        js("[...document.querySelectorAll('button')].find(b=>b.textContent==='打开源文件').click();return true");
+        until("host.openFile selected exact source line", () -> ui(() -> {
+            IEditorPart part = window.getActivePage().getActiveEditor();
+            if (!(part instanceof ITextEditor) || !part.getEditorInput().getName().equals("sample.txt")) return false;
+            return ((TextSelection)((ITextEditor)part).getSelectionProvider().getSelection()).getStartLine() == 2;
+        }));
+        openSample();
+        js("[...document.querySelectorAll('button')].find(b=>b.textContent==='原生对比').click();return true");
+        until("host.openCompare opened native Compare", () -> ui(() -> {
+            IEditorPart active = window.getActivePage().getActiveEditor();
+            if (active == null || !active.getEditorInput().getClass().getName().endsWith(".NativeCompare")) return false;
+            window.getActivePage().closeEditor(active, false);
+            return true;
+        }));
+    }
+    private void editorSmoke() throws Exception {
+        String hash = git("rev-parse", "--short=7", "HEAD:focus.c").trim();
+        check("Tracked GBK editor fixture", !hash.isEmpty() && project.getFile("focus.c").getCharset().equalsIgnoreCase("GBK"));
+        ui(() -> {
+            window.getActivePage().activate(editor);
+            editor.setFocus();
+            editor.selectAndReveal(6, 0);
+            return null;
+        });
+        until("Status line shows asynchronous blame", () -> ui(() -> {
+            var manager = editor.getEditorSite().getActionBars().getStatusLineManager();
+            var item = manager.find("com.loomgit.eclipse.blame");
+            if (!(item instanceof org.eclipse.jface.action.StatusLineContributionItem) || !item.isVisible()) return false;
+            String text = ((org.eclipse.jface.action.StatusLineContributionItem)item).getText();
+            return text.contains("LoomGit") && text.contains("baseline");
+        }));
+        long[] samples = new long[50];
+        for (int i = 0; i < samples.length; i++) {
+            int row = i + 2;
+            samples[i] = ui(() -> {
+                int offset = editor.getDocumentProvider().getDocument(editor.getEditorInput()).getLineOffset(row);
+                long start = System.nanoTime();
+                editor.selectAndReveal(offset, 0);
+                return System.nanoTime() - start;
+            });
+            Thread.sleep(10);
+        }
+        check("cursorSamplesNs=" + java.util.Arrays.toString(samples), true);
+        long maximum = java.util.Arrays.stream(samples).max().getAsLong();
+        check("cursorMaxNs=" + maximum, maximum < 50_000_000);
+        ui(() -> { window.getService(IHandlerService.class).executeCommand("com.loomgit.eclipse.history", null); return null; });
+        until("History command opened workbench", () -> ui(() -> {
+            for (Shell shell : display.getShells()) if (!shell.isDisposed() && shell.getText().equals("LoomGit Workbench")) {
+                browser = find(shell);
+                if (ready(browser)) return true;
+            }
+            return false;
+        }));
+        until("Workbench loaded file history", () -> js("return document.body.innerText.includes('baseline')"));
+        ui(() -> { browser.getShell().close(); return null; });
+        until("Editor focus returned after history", () -> ui(() -> window.getActivePage().getActivePart() == editor));
+        ui(() -> { window.getService(IHandlerService.class).executeCommand("com.loomgit.eclipse.compare", null); return null; });
+        until("HEAD, index and worktree GBK Compare", () -> ui(() -> {
+            IEditorPart active = window.getActivePage().getActiveEditor();
+            if (active == null || !active.getEditorInput().getClass().getName().endsWith(".NativeCompare")) return false;
+            Control visible = widget(window.getShell(), c -> c instanceof org.eclipse.swt.custom.StyledText && c.isVisible()
+                && ((org.eclipse.swt.custom.StyledText)c).getText().contains("织仓测试"));
+            if (visible == null) return false;
+            window.getActivePage().closeEditor(active, false);
+            return true;
+        }));
     }
     private void run() throws Exception {
         boolean egit = Boolean.getBoolean("loomgit.smoke.egit");
@@ -165,7 +348,16 @@ public final class Probe implements IStartup {
         }
         project.refreshLocal(IResource.DEPTH_INFINITE, null);
         repo = project.getLocation().toFile().toPath();
+        if (cdtEditor) project.getFile("focus.c").setCharset("GBK", null);
         if (egit) listenToEGit();
+        until("Workbench ready without a startup modal", () -> ui(() -> {
+            for (Shell shell : display.getShells()) {
+                if (!shell.isDisposed() && shell.isVisible() && (shell.getStyle() &
+                        (org.eclipse.swt.SWT.APPLICATION_MODAL | org.eclipse.swt.SWT.SYSTEM_MODAL | org.eclipse.swt.SWT.PRIMARY_MODAL)) != 0)
+                    return false;
+            }
+            return PlatformUI.getWorkbench().getWorkbenchWindows().length > 0;
+        }));
         ui(() -> {
             window = PlatformUI.getWorkbench().getActiveWorkbenchWindow();
             if (window == null) window = PlatformUI.getWorkbench().getWorkbenchWindows()[0];
@@ -174,6 +366,14 @@ public final class Probe implements IStartup {
             String editorId = cdtEditor ? "org.eclipse.cdt.ui.editor.CEditor" : "org.eclipse.ui.DefaultTextEditor";
             editor = (ITextEditor)IDE.openEditor(window.getActivePage(), project.getFile(cdtEditor ? "focus.c" : "sample.txt"), editorId, true);
             if (cdtEditor) check("CDT C editor active", editor.getSite().getId().equals(editorId));
+            return null;
+        });
+        if (Boolean.getBoolean("loomgit.smoke.docked")) dockedRuntime();
+        if (cdtEditor) editorSmoke();
+        hostNavigation();
+        ui(() -> {
+            window.getActivePage().activate(editor);
+            editor.setFocus();
             editor.selectAndReveal(2, 0);
             IBindingService keys = window.getService(IBindingService.class);
             Binding bound = keys.getPerfectMatch(KeySequence.getInstance("ALT+G"));
@@ -289,10 +489,16 @@ public final class Probe implements IStartup {
         });
         until("worktree removal control ready", () -> js("const s=[...document.querySelectorAll('.lg-assets summary')].find(x=>x.textContent==='移除工作树');if(!s)return false;s.click();return true"));
         check("Submitted worktree.remove once", js("const b=[...document.querySelectorAll('.lg-assets button')].find(x=>x.textContent.startsWith('确认移除 '));if(!b||b.disabled)return false;b.click();return true"));
-        until("Opened worktree removed on first attempt", () -> {
+        until("Workbench acknowledged worktree removal", () -> {
             if (js("return !!document.querySelector('.lg-alert')")) throw new AssertionError("worktree.remove returned an error");
+            // The path disappears before the daemon publishes the event and releases its write lease.
+            // Wait for the workbench to acknowledge the same request before closing its session.
+            if (!js("return !!document.querySelector('.lg-assets input[name=revision]:enabled') && "
+                    + "![...document.querySelectorAll('[data-row] small')].some(s=>s.textContent.replaceAll('\\\\','/').toLowerCase()==='"
+                    + location.toLowerCase(java.util.Locale.ROOT) + "')")) return false;
             return Files.notExists(linked) && !git("worktree","list","--porcelain").contains("linked-worktree");
         });
+        check("Opened worktree removed on first attempt", Files.notExists(linked));
         check("Original Debug/main.o bytes and mtime preserved",
             java.util.Arrays.equals(objectBytes, Files.readAllBytes(object)) && compiled.equals(Files.getLastModifiedTime(object)));
         Shell overlay = ui(() -> browser.getShell());
