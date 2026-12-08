@@ -1,0 +1,79 @@
+{
+  "version": "0.9.0",
+  "repository": "https://github.com/Wanchenrui/loomgit",
+  "releaseUrl": "https://github.com/Wanchenrui/loomgit/releases/tag/v0.9.0",
+  "tagCommit": "2a6a554cce15ae2ed4b58d5d31cb4c4d6e56268e",
+  "draft": false,
+  "prerelease": false,
+  "tag": "v0.9.0",
+  "commit": "2a6a554cce15ae2ed4b58d5d31cb4c4d6e56268e",
+  "releaseId": 473751169,
+  "url": "https://github.com/Wanchenrui/loomgit/releases/tag/v0.9.0",
+  "publishedAt": "2026-12-08T13:09:17Z",
+  "latest": true,
+  "assets": [
+    {
+      "name": "loomgit-daemon.exe",
+      "bytes": 7672832,
+      "sha256": "96448bea363e88bac79bb4732c0e02e2125714f9d8932de81ef75cb302584c21",
+      "githubDigest": "sha256:96448bea363e88bac79bb4732c0e02e2125714f9d8932de81ef75cb302584c21",
+      "downloadSha256": "96448bea363e88bac79bb4732c0e02e2125714f9d8932de81ef75cb302584c21",
+      "localSha256": "96448bea363e88bac79bb4732c0e02e2125714f9d8932de81ef75cb302584c21",
+      "match": true,
+      "url": "https://github.com/Wanchenrui/loomgit/releases/download/v0.9.0/loomgit-daemon.exe"
+    },
+    {
+      "name": "loomgit-eclipse-p2-0.9.0.zip",
+      "bytes": 8461893,
+      "sha256": "bef5261e17694c8c4ff2897ff0784ae6e444e1cba681fe4ecad6188ead0086cf",
+      "githubDigest": "sha256:bef5261e17694c8c4ff2897ff0784ae6e444e1cba681fe4ecad6188ead0086cf",
+      "downloadSha256": "bef5261e17694c8c4ff2897ff0784ae6e444e1cba681fe4ecad6188ead0086cf",
+      "localSha256": "bef5261e17694c8c4ff2897ff0784ae6e444e1cba681fe4ecad6188ead0086cf",
+      "match": true,
+      "url": "https://github.com/Wanchenrui/loomgit/releases/download/v0.9.0/loomgit-eclipse-p2-0.9.0.zip"
+    },
+    {
+      "name": "loomgit-plugin-ai-0.9.0.zip",
+      "bytes": 25238,
+      "sha256": "f54c4143789a69d9a3e06fce9f966b8a5142f97d5eb9ba368d3ce8b87cfaea5e",
+      "githubDigest": "sha256:f54c4143789a69d9a3e06fce9f966b8a5142f97d5eb9ba368d3ce8b87cfaea5e",
+      "downloadSha256": "f54c4143789a69d9a3e06fce9f966b8a5142f97d5eb9ba368d3ce8b87cfaea5e",
+      "localSha256": "f54c4143789a69d9a3e06fce9f966b8a5142f97d5eb9ba368d3ce8b87cfaea5e",
+      "match": true,
+      "url": "https://github.com/Wanchenrui/loomgit/releases/download/v0.9.0/loomgit-plugin-ai-0.9.0.zip"
+    },
+    {
+      "name": "loomgit-vscode-0.9.0.vsix",
+      "bytes": 8273908,
+      "sha256": "d904d8a686b2b9c3deb192a0ce6bc7b0ebb0b7cf5ec055e3eadd9aa7bab6ba5e",
+      "githubDigest": "sha256:d904d8a686b2b9c3deb192a0ce6bc7b0ebb0b7cf5ec055e3eadd9aa7bab6ba5e",
+      "downloadSha256": "d904d8a686b2b9c3deb192a0ce6bc7b0ebb0b7cf5ec055e3eadd9aa7bab6ba5e",
+      "localSha256": "d904d8a686b2b9c3deb192a0ce6bc7b0ebb0b7cf5ec055e3eadd9aa7bab6ba5e",
+      "match": true,
+      "url": "https://github.com/Wanchenrui/loomgit/releases/download/v0.9.0/loomgit-vscode-0.9.0.vsix"
+    },
+    {
+      "name": "LoomGit_0.9.0_x64-setup.exe",
+      "bytes": 4533748,
+      "sha256": "2457e8cfac23e2d5d04b81c8b40940f432325b3c813d2ef016cf87d4fce25865",
+      "githubDigest": "sha256:2457e8cfac23e2d5d04b81c8b40940f432325b3c813d2ef016cf87d4fce25865",
+      "downloadSha256": "2457e8cfac23e2d5d04b81c8b40940f432325b3c813d2ef016cf87d4fce25865",
+      "localSha256": "2457e8cfac23e2d5d04b81c8b40940f432325b3c813d2ef016cf87d4fce25865",
+      "match": true,
+      "url": "https://github.com/Wanchenrui/loomgit/releases/download/v0.9.0/LoomGit_0.9.0_x64-setup.exe"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "bytes": 460,
+      "sha256": "e50081c8a4d9ccab6e723586b7ab0f612bc17884cf0a67ad0902190d93dd605e",
+      "githubDigest": "sha256:e50081c8a4d9ccab6e723586b7ab0f612bc17884cf0a67ad0902190d93dd605e",
+      "downloadSha256": "e50081c8a4d9ccab6e723586b7ab0f612bc17884cf0a67ad0902190d93dd605e",
+      "localSha256": "e50081c8a4d9ccab6e723586b7ab0f612bc17884cf0a67ad0902190d93dd605e",
+      "match": true,
+      "url": "https://github.com/Wanchenrui/loomgit/releases/download/v0.9.0/SHA256SUMS.txt"
+    }
+  ],
+  "downloadedCount": 6,
+  "verifiedCount": 6,
+  "verifiedAtUtc": "2026-12-08T13:09:50.079446+00:00"
+}
